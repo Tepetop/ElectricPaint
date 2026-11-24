@@ -454,7 +454,7 @@ describe("automatic layers", () => {
     expect(getEditorState().project.elements.map((element) => element.layerId)).toEqual([
       layerId("Gniazda"), layerId("Łączniki"), layerId("Oświetlenie"), layerId("Inne"), layerId("Wypusty"),
     ]);
-    expect(getEditorState().project.elements.at(-1)).toMatchObject({ type: "symbol", label: "W1" });
+    expect(getEditorState().project.elements.slice(-1)[0]).toMatchObject({ type: "symbol", label: "W1" });
     setTool("cable");
     startCableSegment({ x: 0, y: 0 });
     startCableSegment({ x: 20, y: 0 });
