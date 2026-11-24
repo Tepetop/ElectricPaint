@@ -5,7 +5,9 @@ import { createDefaultLayer, createEmptyProject } from "../domain/project";
 import { isCable, isSymbol } from "../domain/types";
 import {
   clickScalePoint,
+  commitApplyLabelScale,
   commitApplySymbolScale,
+  commitScaleAllLabels,
   commitScaleAllSymbols,
   commitMoveElementsToLayer,
   commitAddLayer,
@@ -298,6 +300,22 @@ describe("symbol scale and floor scale", () => {
     undo();
     expect(getEditorState().project.elements.filter(isSymbol).map((el) => el.scale)).toEqual([1, 1.4]);
     expect(getEditorState().project.defaultSymbolScale).toBe(1.4);
+  });
+
+  it("skala opisu jest niezależna od skali symbolu", () => {
+    setPendingSymbol("switch-single");
+    placeAt({ x: 0, y: 0 });
+    commitApplySymbolScale(2);
+    commitApplyLabelScale(1.5);
+    placeAt({ x: 40, y: 0 });
+    const symbols = getEditorState().project.elements.filter(isSymbol);
+    expect(symbols.map((el) => el.scale)).toEqual([2, 2]);
+    expect(symbols.map((el) => el.labelScale)).toEqual([1.5, 1.5]);
+    expect(getEditorState().project.defaultLabelScale).toBe(1.5);
+    selectIds([]);
+    commitScaleAllLabels(0.8);
+    expect(getEditorState().project.elements.filter(isSymbol).map((el) => el.scale)).toEqual([2, 2]);
+    expect(getEditorState().project.elements.filter(isSymbol).map((el) => el.labelScale)).toEqual([0.8, 0.8]);
   });
 
   it("nie zapisuje niepoprawnej ani niezmienionej skali", () => {

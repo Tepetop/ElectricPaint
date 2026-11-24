@@ -55,6 +55,18 @@ describe("PropertiesPanel rotation", () => {
     expect(isSymbol(el) && el.rotation).toBe(45);
   });
 
+  it("zapisuje skalę opisu bez zmiany skali symbolu", async () => {
+    const user = userEvent.setup();
+    placedSymbol();
+    render(<PropertiesPanel />);
+    const input = screen.getByRole("spinbutton", { name: "Skala opisu" });
+    await user.clear(input);
+    await user.type(input, "1.5");
+    const el = getEditorState().project.elements[0];
+    expect(isSymbol(el) && el.labelScale).toBe(1.5);
+    expect(isSymbol(el) && el.scale).toBe(1);
+  });
+
   it("zapisuje opis symbolu", async () => {
     const user = userEvent.setup();
     placedSymbol();

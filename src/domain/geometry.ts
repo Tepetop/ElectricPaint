@@ -8,11 +8,16 @@ export function cableDash(style: CableStyle): number[] | undefined {
   if (style === "dot-dash") return [2, 8, 12, 8];
   return undefined;
 }
+const LABEL_FONT = 12;
 const LABEL_GAP = 4;
 const LABEL_DY = 6;
 const LABEL_DX = 8;
-const LABEL_HEIGHT = 12;
+const LABEL_HEIGHT = LABEL_FONT;
 const NORTH_GAP = 2;
+
+export function symbolLabelFontSize(scale: number, labelScale = 1): number {
+  return LABEL_FONT * scale * labelScale;
+}
 
 function northTopRatio(kind?: SymbolKind): number | null {
   if (!kind) return null;
@@ -21,18 +26,19 @@ function northTopRatio(kind?: SymbolKind): number | null {
   return kind === "socket-antenna" ? 0.19 : 0.35;
 }
 
-function localLabelPoint(scale: number, offset?: Point, kind?: SymbolKind): Point {
+function localLabelPoint(scale: number, offset?: Point, kind?: SymbolKind, labelScale = 1): Point {
   const size = SYMBOL_SIZE * scale;
+  const text = scale * labelScale;
   const topRatio = northTopRatio(kind);
   if (topRatio != null) {
     return {
-      x: size / 2 - LABEL_DX + (offset?.x ?? 0),
-      y: topRatio * size - LABEL_HEIGHT - NORTH_GAP + (offset?.y ?? 0),
+      x: size / 2 - LABEL_DX * text + (offset?.x ?? 0),
+      y: topRatio * size - (LABEL_HEIGHT + NORTH_GAP) * text + (offset?.y ?? 0),
     };
   }
   return {
-    x: size + LABEL_GAP + (offset?.x ?? 0),
-    y: size / 2 - LABEL_DY + (offset?.y ?? 0),
+    x: size + LABEL_GAP * text + (offset?.x ?? 0),
+    y: size / 2 - LABEL_DY * text + (offset?.y ?? 0),
   };
 }
 
@@ -42,9 +48,10 @@ export function symbolLabelPosition(el: {
   scale: number;
   rotation?: number;
   labelOffset?: Point;
+  labelScale?: number;
   kind?: SymbolKind;
 }): Point {
-  const local = localLabelPoint(el.scale, el.labelOffset, el.kind);
+  const local = localLabelPoint(el.scale, el.labelOffset, el.kind, el.labelScale ?? 1);
   const rad = ((el.rotation ?? 0) * Math.PI) / 180;
   const cos = Math.cos(rad);
   const sin = Math.sin(rad);
@@ -55,7 +62,7 @@ export function symbolLabelPosition(el: {
 }
 
 export function labelOffsetFromWorld(
-  el: { x: number; y: number; scale: number; rotation?: number; kind?: SymbolKind },
+  el: { x: number; y: number; scale: number; rotation?: number; labelScale?: number; kind?: SymbolKind },
   world: Point,
 ): Point {
   const rad = (-(el.rotation ?? 0) * Math.PI) / 180;
@@ -63,7 +70,7 @@ export function labelOffsetFromWorld(
   const sin = Math.sin(rad);
   const dx = world.x - el.x;
   const dy = world.y - el.y;
-  const base = localLabelPoint(el.scale, undefined, el.kind);
+  const base = localLabelPoint(el.scale, undefined, el.kind, el.labelScale ?? 1);
   return {
     x: dx * cos - dy * sin - base.x,
     y: dx * sin + dy * cos - base.y,

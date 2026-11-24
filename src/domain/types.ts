@@ -62,6 +62,7 @@ export type SymbolElement = {
   scale: number;
   label: string;
   description: string;
+  labelScale?: number;
   labelOffset?: Point;
 };
 
@@ -133,6 +134,7 @@ export type Project = {
   nextGroupSeq: number;
   nextCableSeq: number;
   defaultSymbolScale: number;
+  defaultLabelScale: number;
   scaleReference: ScaleReference | null;
 };
 

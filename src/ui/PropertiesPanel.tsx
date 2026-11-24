@@ -56,6 +56,7 @@ function SingleProps({ el }: { el: OverlayElement }) {
         <label className="field">Skala
           <input type="number" step="0.1" value={el.scale} onChange={(e) => commitElementPatch(el.id, { scale: Number(e.target.value) || 1 })} />
         </label>
+        <LabelScaleField id={el.id} labelScale={el.labelScale ?? 1} />
         <LabelOffsetFields id={el.id} offset={el.labelOffset} />
       </div>
     );
@@ -170,6 +171,32 @@ function OffsetAxis({ id, axis, value, other }: { id: string; axis: "x" | "y"; v
           commitElementPatch(id, { labelOffset: axis === "x" ? { x: next, y: other } : { x: other, y: next } });
         }}
         onBlur={() => setDraft(String(value))}
+      />
+    </label>
+  );
+}
+
+function LabelScaleField({ id, labelScale }: { id: string; labelScale: number }) {
+  const [draft, setDraft] = useState(String(labelScale));
+  useEffect(() => {
+    setDraft(String(labelScale));
+  }, [id, labelScale]);
+  return (
+    <label className="field">Skala opisu
+      <input
+        type="number"
+        step="0.1"
+        min="0.1"
+        value={draft}
+        onChange={(e) => {
+          const raw = e.target.value;
+          setDraft(raw);
+          if (raw.trim() === "") return;
+          const next = Number(raw);
+          if (!Number.isFinite(next) || next <= 0) return;
+          commitElementPatch(id, { labelScale: next });
+        }}
+        onBlur={() => setDraft(String(labelScale))}
       />
     </label>
   );

@@ -6,6 +6,7 @@ import {
   addSymbol,
   addText,
   applyGroupLabels,
+  applyLabelScaleSetting,
   applySymbolScaleSetting,
   assignSelectedToGroup,
   deleteElements,
@@ -19,6 +20,7 @@ import {
   replaceElement,
   setScaleLength,
   setScaleReference,
+  scaleAllLabels,
   scaleAllSymbols,
   setAllGroupsCollapsed,
   snapshotProject,
@@ -578,6 +580,14 @@ export function commitApplySymbolScale(scale: number) {
 
 export function commitScaleAllSymbols(scale: number) {
   commit(scaleAllSymbols(state.project, scale));
+}
+
+export function commitApplyLabelScale(labelScale: number) {
+  commit(applyLabelScaleSetting(state.project, labelScale, state.selectedIds));
+}
+
+export function commitScaleAllLabels(labelScale: number) {
+  commit(scaleAllLabels(state.project, labelScale));
 }
 
 export function commitMoveElementsToLayer(ids: string[], layerId: string) {

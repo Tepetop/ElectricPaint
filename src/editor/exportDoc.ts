@@ -3,7 +3,7 @@ import { jsPDF } from "jspdf";
 import { symbolByKind } from "../catalog/symbols";
 import type { OverlayElement, Project } from "../domain/types";
 import { isCable, isSymbol, isText } from "../domain/types";
-import { SYMBOL_SIZE, cableDash, polylineToFlat, symbolLabelPosition } from "../domain/geometry";
+import { SYMBOL_SIZE, cableDash, polylineToFlat, symbolLabelFontSize, symbolLabelPosition } from "../domain/geometry";
 import { collectCableList } from "../domain/cableList";
 import { collectSymbolList } from "../domain/symbolList";
 import { loadDataUrlImage, preloadSymbolImages, symbolImage } from "./images";
@@ -110,7 +110,7 @@ export async function buildExportStage(
           x: labelPos.x,
           y: labelPos.y,
           text: el.label,
-          fontSize: 12,
+          fontSize: symbolLabelFontSize(el.scale, el.labelScale ?? 1),
           fill: "#111",
         }),
       );

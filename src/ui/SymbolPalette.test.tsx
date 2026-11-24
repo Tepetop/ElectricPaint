@@ -72,6 +72,21 @@ describe("SymbolPalette", () => {
     expect(getEditorState().project.defaultSymbolScale).toBe(1.8);
   });
 
+  it("skaluje opisy bez zmiany skali symbolu", async () => {
+    const user = userEvent.setup();
+    setPendingSymbol("switch-single");
+    placeAt({ x: 0, y: 0 });
+    placeAt({ x: 40, y: 0 });
+    render(<SymbolPalette />);
+    const input = screen.getByRole("spinbutton", { name: "Skaluj opis" });
+    await user.clear(input);
+    await user.type(input, "1.5");
+    await user.click(screen.getByRole("button", { name: "Skaluj wszystkie opisy" }));
+    expect(getEditorState().project.elements.map((el) => el.type === "symbol" ? el.labelScale : null)).toEqual([1.5, 1.5]);
+    expect(getEditorState().project.elements.map((el) => el.type === "symbol" ? el.scale : null)).toEqual([1, 1]);
+    expect(getEditorState().project.defaultLabelScale).toBe(1.5);
+  });
+
   it("ustawia styl przewodu kropka-kreska przed układaniem", async () => {
     const user = userEvent.setup();
     setTool("cable");

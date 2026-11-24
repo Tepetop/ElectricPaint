@@ -38,6 +38,7 @@ export function addSymbol(
     rotation: 0,
     scale: project.defaultSymbolScale || 1,
     label,
+    labelScale: project.defaultLabelScale || 1,
     description: "",
   };
   return { ...project, nextLabelSeq, elements: [...project.elements, element] };
@@ -271,6 +272,28 @@ export function scaleAllSymbols(project: Project, scale: number): Project {
     ...project,
     defaultSymbolScale: scale,
     elements: project.elements.map((el) => isSymbol(el) && el.scale !== scale ? { ...el, scale } : el),
+  };
+}
+
+export function applyLabelScaleSetting(project: Project, labelScale: number, selectedIds: string[]): Project {
+  if (!Number.isFinite(labelScale) || labelScale <= 0) return project;
+  let next: Project = { ...project, defaultLabelScale: labelScale };
+  const selected = next.elements.filter((el) => selectedIds.includes(el.id) && isSymbol(el));
+  if (selected.length === 1) {
+    next = replaceElement(next, selected[0].id, { labelScale });
+  }
+  return next;
+}
+
+export function scaleAllLabels(project: Project, labelScale: number): Project {
+  if (!Number.isFinite(labelScale) || labelScale <= 0) return project;
+  if (project.defaultLabelScale === labelScale && project.elements.every((el) => !isSymbol(el) || (el.labelScale ?? 1) === labelScale)) {
+    return project;
+  }
+  return {
+    ...project,
+    defaultLabelScale: labelScale,
+    elements: project.elements.map((el) => isSymbol(el) && (el.labelScale ?? 1) !== labelScale ? { ...el, labelScale } : el),
   };
 }
 

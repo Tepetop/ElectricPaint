@@ -231,6 +231,7 @@ describe("migrations", () => {
     expect(migrated.layers).toHaveLength(1);
     expect(migrated.elements[0].layerId).toBe(migrated.layers[0].id);
     expect(migrated.defaultSymbolScale).toBe(1);
+    expect(migrated.defaultLabelScale).toBe(1);
     expect(migrated.scaleReference).toBeNull();
   });
 

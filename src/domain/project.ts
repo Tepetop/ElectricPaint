@@ -21,6 +21,7 @@ export function createEmptyProject(name = "Nowy projekt"): Project {
     nextGroupSeq: 1,
     nextCableSeq: 1,
     defaultSymbolScale: 1,
+    defaultLabelScale: 1,
     scaleReference: null,
   };
 }

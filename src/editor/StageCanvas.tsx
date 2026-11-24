@@ -1,7 +1,7 @@
 import Konva from "konva";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Circle, Image as KonvaImage, Layer, Line, Rect, Stage, Text, Transformer } from "react-konva";
-import { SYMBOL_SIZE, cableDash, findClosestCableSegment, formatScaleLength, labelOffsetFromWorld, polylineToFlat, segmentMidpoint, snapCablePoint, snapPoint, symbolLabelPosition } from "../domain/geometry";
+import { SYMBOL_SIZE, cableDash, findClosestCableSegment, formatScaleLength, labelOffsetFromWorld, polylineToFlat, segmentMidpoint, snapCablePoint, snapPoint, symbolLabelFontSize, symbolLabelPosition } from "../domain/geometry";
 import { GRID_SIZE, isCable, isSymbol, isText, type OverlayElement, type Point } from "../domain/types";
 import {
   canvasPointFromScreen,
@@ -427,7 +427,7 @@ export function StageCanvas() {
                   x={labelPos.x}
                   y={labelPos.y}
                   text={el.label}
-                  fontSize={12}
+                  fontSize={symbolLabelFontSize(el.scale, el.labelScale ?? 1)}
                   fill="#111"
                   draggable={canMoveLabel}
                   listening={canMoveLabel}

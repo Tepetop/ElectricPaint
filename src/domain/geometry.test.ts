@@ -10,6 +10,7 @@ import {
   mmToMeters,
   segmentMidpoint,
   snapCablePoint,
+  symbolLabelFontSize,
   symbolLabelPosition,
 } from "./geometry";
 
@@ -67,6 +68,21 @@ describe("symbolLabelPosition", () => {
     expect(antenna.x).toBeCloseTo(northX);
     expect(antenna.y).toBeCloseTo(base.y + 0.19 * SYMBOL_SIZE - 12 - 2);
     expect(antenna.y - base.y + 12).toBeLessThan(0.193 * SYMBOL_SIZE);
+  });
+
+  it("czcionka i odstęp opisu rosną ze skalą symbolu", () => {
+    expect(symbolLabelFontSize(1)).toBe(12);
+    expect(symbolLabelFontSize(2)).toBe(24);
+    expect(symbolLabelFontSize(2, 1.5)).toBe(36);
+    const origin = { x: 100, y: 80, scale: 1, kind: "switch-single" as const };
+    const at1 = symbolLabelPosition(origin);
+    const at2 = symbolLabelPosition({ ...origin, scale: 2 });
+    expect(at2.x - origin.x).toBe((at1.x - origin.x) * 2);
+    expect(at2.y - origin.y).toBe((at1.y - origin.y) * 2);
+    const textOnly = symbolLabelPosition({ ...origin, labelScale: 2 });
+    expect(textOnly.x).toBe(origin.x + SYMBOL_SIZE + 8);
+    expect(textOnly.y).toBe(origin.y + SYMBOL_SIZE / 2 - 12);
+    expect(symbolLabelFontSize(1, 2)).toBe(24);
   });
 
   it("łącznik zostaje po prawej stronie", () => {

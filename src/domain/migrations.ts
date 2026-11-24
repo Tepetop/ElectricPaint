@@ -50,6 +50,7 @@ export function migrateProject(raw: unknown): Project {
     nextGroupSeq: data.nextGroupSeq ?? 1,
     nextCableSeq: data.nextCableSeq ?? 1,
     defaultSymbolScale: data.defaultSymbolScale ?? 1,
+    defaultLabelScale: data.defaultLabelScale ?? 1,
     scaleReference: data.scaleReference ?? null,
   });
 }

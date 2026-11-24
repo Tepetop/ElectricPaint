@@ -3,7 +3,9 @@ import { CATEGORY_LABELS, SYMBOL_CATALOG, symbolDataUrl, type SymbolCategory } f
 import { metersToMm, mmToMeters } from "../domain/geometry";
 import { isSymbol, type CableStyle } from "../domain/types";
 import {
+  commitApplyLabelScale,
   commitApplySymbolScale,
+  commitScaleAllLabels,
   commitScaleAllSymbols,
   commitScaleLength,
   clearSelection,
@@ -24,6 +26,7 @@ export function SymbolPalette() {
   const cableStyle = useEditor((s) => s.cableStyle);
   const cableDraftSymbolIds = useEditor((s) => s.cableDraftSymbolIds);
   const defaultSymbolScale = useEditor((s) => s.project.defaultSymbolScale);
+  const defaultLabelScale = useEditor((s) => s.project.defaultLabelScale);
   const scaleReference = useEditor((s) => s.project.scaleReference);
   const selectedIds = useEditor((s) => s.selectedIds);
   const multiSelect = useEditor((s) => s.multiSelect);
@@ -35,8 +38,11 @@ export function SymbolPalette() {
     : undefined;
   const selectedSymbol = selected && isSymbol(selected) ? selected : undefined;
   const scaleValue = selectedSymbol?.scale ?? defaultSymbolScale;
+  const labelScaleValue = selectedSymbol ? (selectedSymbol.labelScale ?? 1) : defaultLabelScale;
   const [scaleDraft, setScaleDraft] = useState(String(scaleValue));
+  const [labelScaleDraft, setLabelScaleDraft] = useState(String(labelScaleValue));
   useEffect(() => setScaleDraft(String(scaleValue)), [scaleValue]);
+  useEffect(() => setLabelScaleDraft(String(labelScaleValue)), [labelScaleValue]);
   const scalePoints = useEditor((s) => s.scaleDraft);
 
   const filtered = useMemo(() => {
@@ -83,7 +89,27 @@ export function SymbolPalette() {
           const value = scaleDraft.trim() === "" ? NaN : Number(scaleDraft);
           commitScaleAllSymbols(value);
         }}>Skaluj wszystkie</button>
-        <p className="legend">Nowe symbole dostają tę skalę. Zaznaczony symbol też zostanie przeskalowany.</p>
+        <p className="legend">Nowe symbole dostają tę skalę. Zaznaczony symbol też zostanie przeskalowany. Opis rośnie razem z nim.</p>
+        <label className="field">Skaluj opis
+          <input
+            type="number"
+            step="0.1"
+            min="0.1"
+            value={labelScaleDraft}
+            onChange={(e) => {
+              const raw = e.target.value;
+              setLabelScaleDraft(raw);
+              if (raw.trim() === "") return;
+              const value = Number(raw);
+              if (Number.isFinite(value) && value > 0) commitApplyLabelScale(value);
+            }}
+          />
+        </label>
+        <button type="button" onClick={() => {
+          const value = labelScaleDraft.trim() === "" ? NaN : Number(labelScaleDraft);
+          commitScaleAllLabels(value);
+        }}>Skaluj wszystkie opisy</button>
+        <p className="legend">Mnożnik samego opisu. Skala symbolu go nie nadpisuje.</p>
       </div>
       {tool === "scale" && (
         <div className="section">
