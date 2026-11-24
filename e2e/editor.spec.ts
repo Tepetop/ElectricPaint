@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Download } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
@@ -143,15 +143,35 @@ test("eksport PDF zachowuje polskie znaki i dzieli tabelę symboli na strony", a
   });
   await page.getByRole("textbox", { name: "Opis" }).fill("Żółć, łącznik i oświetlenie przy wejściu do kuchni oraz salonu.");
 
-  const downloadPromise = page.waitForEvent("download");
+  const downloads: Download[] = [];
+  const bothDownloads = new Promise<void>((resolve) => {
+    page.on("download", (download) => {
+      downloads.push(download);
+      if (downloads.length >= 2) resolve();
+    });
+  });
   await page.getByRole("button", { name: "Eksport PDF" }).click();
-  const download = await downloadPromise;
-  const pdf = await getDocument({ data: new Uint8Array(await readFile(await download.path()!)) }).promise;
-  expect(pdf.numPages).toBeGreaterThanOrEqual(4);
+  await bothDownloads;
+  const planDownload = downloads.find((item) => item.suggestedFilename().endsWith("-rzut.pdf"));
+  const descriptionDownload = downloads.find((item) => item.suggestedFilename().endsWith("-opis.pdf"));
+  if (!planDownload || !descriptionDownload) {
+    throw new Error(`Oczekiwano plików -rzut.pdf i -opis.pdf, otrzymano: ${downloads.map((item) => item.suggestedFilename()).join(", ")}`);
+  }
+
+  const planPdf = await getDocument({ data: new Uint8Array(await readFile(await planDownload.path()!)) }).promise;
+  expect(planPdf.numPages).toBe(1);
+  const planText = await (await planPdf.getPage(1)).getTextContent();
+  const planPageText = planText.items.map((item) => "str" in item ? item.str : "").join(" ");
+  expect(planPageText.includes("Lista symboli") || planPageText.includes("Lista przewodów")).toBe(false);
+
+  const pdf = await getDocument({ data: new Uint8Array(await readFile(await descriptionDownload.path()!)) }).promise;
+  expect(pdf.numPages).toBeGreaterThanOrEqual(3);
+  const firstPageText = await (await pdf.getPage(1)).getTextContent();
+  expect(firstPageText.items.map((item) => "str" in item ? item.str : "").join(" ")).toContain("Lista symboli");
 
   const symbolTexts: string[] = [];
   const cableTexts: string[] = [];
-  for (let number = 2; number <= pdf.numPages; number++) {
+  for (let number = 1; number <= pdf.numPages; number++) {
     const text = await (await pdf.getPage(number)).getTextContent();
     const pageText = text.items.map((item) => "str" in item ? item.str : "").join(" ");
     expect(pageText.includes("Lista symboli") || pageText.includes("Lista przewodów")).toBe(true);

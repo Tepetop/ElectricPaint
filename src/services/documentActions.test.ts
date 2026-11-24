@@ -2,8 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { inspectPdf, rasterizePdfPage } from "./background";
 import { clearAutosave, readAutosave, writeAutosave } from "./autosave";
 import { writeFile } from "@tauri-apps/plugin-fs";
-import { isTauri, saveBytesWithDialog } from "./desktop";
-import { exportPdfBytes } from "../editor/exportDoc";
+import { save } from "@tauri-apps/plugin-dialog";
+import { isTauri, resolvePdfPairPaths, saveBytesWithDialog } from "./desktop";
+import { exportPdfPairBytes } from "../editor/exportDoc";
 import { bindProjectHandle, exportCurrentPdf, importBackgroundFile, openProjectFile, persistAutosave, restoreAutosave, saveProject } from "./documentActions";
 import { packProject } from "./projectFiles";
 import { getEditorState, getTabState, newProject, placeAt, resetEditorForTests, setPendingSymbol, switchTab } from "../state/editorStore";
@@ -14,10 +15,14 @@ vi.mock("./autosave", () => ({
   readAutosave: vi.fn().mockResolvedValue(null),
   writeAutosave: vi.fn().mockResolvedValue(undefined),
 }));
-vi.mock("./desktop", () => ({
-  isTauri: vi.fn(() => false),
-  saveBytesWithDialog: vi.fn().mockResolvedValue("zapis.epaint"),
-}));
+vi.mock("./desktop", async () => {
+  const actual = await vi.importActual<typeof import("./desktop")>("./desktop");
+  return {
+    ...actual,
+    isTauri: vi.fn(() => false),
+    saveBytesWithDialog: vi.fn().mockResolvedValue("zapis.epaint"),
+  };
+});
 vi.mock("@tauri-apps/plugin-fs", () => ({
   writeFile: vi.fn().mockResolvedValue(undefined),
   readFile: vi.fn(),
@@ -27,8 +32,11 @@ vi.mock("./background", () => ({
   rasterizePdfPage: vi.fn(),
   loadImageBackground: vi.fn(),
 }));
+vi.mock("@tauri-apps/plugin-dialog", () => ({
+  save: vi.fn(),
+}));
 vi.mock("../editor/exportDoc", () => ({
-  exportPdfBytes: vi.fn(),
+  exportPdfPairBytes: vi.fn(),
 }));
 
 beforeEach(() => {
@@ -38,8 +46,37 @@ beforeEach(() => {
 afterEach(() => {
   vi.clearAllMocks();
   vi.mocked(isTauri).mockImplementation(() => false);
+  delete (window as Window & { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__;
   resetEditorForTests();
 });
+
+async function withDownloads(run: (names: string[]) => Promise<void>) {
+  const names: string[] = [];
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+    names.push(this.download);
+  });
+  const blobUrl = URL as unknown as {
+    createObjectURL?: (blob: Blob) => string;
+    revokeObjectURL?: (url: string) => void;
+  };
+  const originalCreate = blobUrl.createObjectURL;
+  const originalRevoke = blobUrl.revokeObjectURL;
+  blobUrl.createObjectURL = () => "blob:pdf";
+  blobUrl.revokeObjectURL = () => {};
+  vi.useFakeTimers();
+  try {
+    const pending = run(names);
+    await vi.runAllTimersAsync();
+    await pending;
+  } finally {
+    vi.useRealTimers();
+    click.mockRestore();
+    if (originalCreate) blobUrl.createObjectURL = originalCreate;
+    else delete blobUrl.createObjectURL;
+    if (originalRevoke) blobUrl.revokeObjectURL = originalRevoke;
+    else delete blobUrl.revokeObjectURL;
+  }
+}
 
 async function epaintFile(name: string) {
   const bytes = await packProject(createEmptyProject("Dom"), null);
@@ -147,27 +184,79 @@ describe("document actions with tabs", () => {
 
   it("eksport PDF używa nazwy zapisanego pliku projektu", async () => {
     vi.mocked(saveBytesWithDialog).mockResolvedValueOnce("/rzuty/nazwa_projektu.epaint");
-    vi.mocked(exportPdfBytes).mockResolvedValueOnce(new Uint8Array([1, 2, 3]));
+    const planBytes = new Uint8Array([1, 2, 3]);
+    const descriptionBytes = new Uint8Array([4]);
+    vi.mocked(exportPdfPairBytes).mockResolvedValueOnce({ planBytes, descriptionBytes });
     await saveProject(true);
     expect(getEditorState().project.name).not.toBe("nazwa_projektu");
 
-    await exportCurrentPdf();
-    expect(saveBytesWithDialog).toHaveBeenLastCalledWith(
-      "nazwa_projektu.pdf",
-      new Uint8Array([1, 2, 3]),
-      [{ name: "PDF", extensions: ["pdf"] }],
-    );
+    await withDownloads(async (names) => {
+      await exportCurrentPdf();
+      expect(names).toEqual(["nazwa_projektu-rzut.pdf", "nazwa_projektu-opis.pdf"]);
+    });
   });
 
   it("eksport PDF niezapisanego projektu używa nazwy projektu", async () => {
     const name = getEditorState().project.name;
-    vi.mocked(exportPdfBytes).mockResolvedValueOnce(new Uint8Array([1]));
+    vi.mocked(exportPdfPairBytes).mockResolvedValueOnce({
+      planBytes: new Uint8Array([1]),
+      descriptionBytes: new Uint8Array([2]),
+    });
+    await withDownloads(async (names) => {
+      await exportCurrentPdf();
+      expect(names).toEqual([`${name}-rzut.pdf`, `${name}-opis.pdf`]);
+    });
+  });
+
+  it("nazwa z okna zapisu wyznacza oba pliki PDF", () => {
+    expect(resolvePdfPairPaths("/rzuty/dom-rzut.pdf")).toEqual({
+      planPath: "/rzuty/dom-rzut.pdf",
+      descriptionPath: "/rzuty/dom-opis.pdf",
+    });
+    expect(resolvePdfPairPaths("/rzuty/mieszkanie.pdf")).toEqual({
+      planPath: "/rzuty/mieszkanie-rzut.pdf",
+      descriptionPath: "/rzuty/mieszkanie-opis.pdf",
+    });
+    expect(resolvePdfPairPaths("C:\\rzuty\\dom-opis.PDF")).toEqual({
+      planPath: "C:\\rzuty\\dom-rzut.pdf",
+      descriptionPath: "C:\\rzuty\\dom-opis.pdf",
+    });
+  });
+
+  it("eksport PDF w aplikacji zapisuje oba pliki po jednym oknie", async () => {
+    vi.mocked(saveBytesWithDialog).mockResolvedValueOnce("/rzuty/nazwa_projektu.epaint");
+    const planBytes = new Uint8Array([1, 2, 3]);
+    const descriptionBytes = new Uint8Array([4, 5]);
+    vi.mocked(exportPdfPairBytes).mockResolvedValue({ planBytes, descriptionBytes });
+    await saveProject(true);
+    (window as Window & { __TAURI_INTERNALS__?: object }).__TAURI_INTERNALS__ = {};
+
+    vi.mocked(save).mockResolvedValueOnce("/rzuty/nazwa_projektu-rzut.pdf");
     await exportCurrentPdf();
-    expect(saveBytesWithDialog).toHaveBeenCalledWith(
-      `${name}.pdf`,
-      new Uint8Array([1]),
-      [{ name: "PDF", extensions: ["pdf"] }],
-    );
+    expect(save).toHaveBeenCalledWith({
+      defaultPath: "nazwa_projektu-rzut.pdf",
+      filters: [{ name: "PDF", extensions: ["pdf"] }],
+    });
+    expect(writeFile).toHaveBeenNthCalledWith(1, "/rzuty/nazwa_projektu-rzut.pdf", planBytes);
+    expect(writeFile).toHaveBeenNthCalledWith(2, "/rzuty/nazwa_projektu-opis.pdf", descriptionBytes);
+
+    vi.mocked(writeFile).mockClear();
+    vi.mocked(save).mockResolvedValueOnce("/rzuty/wlasna.pdf");
+    await exportCurrentPdf();
+    expect(writeFile).toHaveBeenNthCalledWith(1, "/rzuty/wlasna-rzut.pdf", planBytes);
+    expect(writeFile).toHaveBeenNthCalledWith(2, "/rzuty/wlasna-opis.pdf", descriptionBytes);
+  });
+
+  it("anulowanie zapisu PDF nie tworzy plików", async () => {
+    vi.mocked(exportPdfPairBytes).mockResolvedValueOnce({
+      planBytes: new Uint8Array([1]),
+      descriptionBytes: new Uint8Array([2]),
+    });
+    (window as Window & { __TAURI_INTERNALS__?: object }).__TAURI_INTERNALS__ = {};
+    vi.mocked(save).mockResolvedValueOnce(null);
+    await exportCurrentPdf();
+    expect(save).toHaveBeenCalledOnce();
+    expect(writeFile).not.toHaveBeenCalled();
   });
 
   it("odczytuje dawny autosave pojedynczego rzutu", async () => {

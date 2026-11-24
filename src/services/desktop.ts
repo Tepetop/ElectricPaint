@@ -9,7 +9,34 @@ export function downloadBytes(filename: string, bytes: Uint8Array, mime: string)
   link.href = url;
   link.download = filename;
   link.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function resolvePdfPairPaths(selectedPath: string): { planPath: string; descriptionPath: string } {
+  const stem = selectedPath.replace(/\.pdf$/i, "").replace(/([^\\/]+)-(?:rzut|opis)$/i, "$1");
+  return { planPath: `${stem}-rzut.pdf`, descriptionPath: `${stem}-opis.pdf` };
+}
+
+export async function savePdfPairWithDialog(
+  baseName: string,
+  planBytes: Uint8Array,
+  descriptionBytes: Uint8Array,
+): Promise<void> {
+  if (isTauri()) {
+    const { save } = await import("@tauri-apps/plugin-dialog");
+    const { writeFile } = await import("@tauri-apps/plugin-fs");
+    const selected = await save({
+      defaultPath: `${baseName}-rzut.pdf`,
+      filters: [{ name: "PDF", extensions: ["pdf"] }],
+    });
+    if (!selected) return;
+    const { planPath, descriptionPath } = resolvePdfPairPaths(selected);
+    await writeFile(planPath, planBytes);
+    await writeFile(descriptionPath, descriptionBytes);
+    return;
+  }
+  downloadBytes(`${baseName}-rzut.pdf`, planBytes, "application/pdf");
+  downloadBytes(`${baseName}-opis.pdf`, descriptionBytes, "application/pdf");
 }
 
 export async function saveBytesWithDialog(

@@ -2,7 +2,7 @@ import { inspectPdf, loadImageBackground, rasterizePdfPage } from "./background"
 import { loadDxfBackground } from "./dxfBackground";
 import { clearAutosave, readAutosave, writeAutosave, type AutosaveBundle } from "./autosave";
 import { makeDemoBackground } from "./demoProject";
-import { isTauri, saveBytesWithDialog } from "./desktop";
+import { isTauri, saveBytesWithDialog, savePdfPairWithDialog } from "./desktop";
 import { bytesToDataUrl, dataUrlToBytes, packProject, unpackProject } from "./projectFiles";
 import { migrateProject } from "../domain/migrations";
 import { createEmptyProject, defaultSymbolLayerId, layerIdByName } from "../domain/project";
@@ -15,7 +15,7 @@ import {
   setBackground,
   setRestoreAvailable,
 } from "../state/editorStore";
-import { exportPdfBytes } from "../editor/exportDoc";
+import { exportPdfPairBytes } from "../editor/exportDoc";
 import { addCable, addGroup, addSymbol, assignSelectedToGroup } from "../domain/commands";
 
 export async function importBackgroundFile(file: File, page?: number, tabId = getEditorState().activeTabId) {
@@ -134,9 +134,10 @@ export async function openProjectFile(file: File, storedPath = file.name): Promi
 
 export async function exportCurrentPdf() {
   const { project, backgroundDataUrl, filePath } = getEditorState();
-  const bytes = await exportPdfBytes(project, backgroundDataUrl);
   const savedName = filePath?.split(/[\\/]/).pop()?.replace(/\.epaint$/i, "");
-  await saveBytesWithDialog(`${savedName || project.name || "rzut"}.pdf`, bytes, [{ name: "PDF", extensions: ["pdf"] }]);
+  const baseName = savedName || project.name || "projekt";
+  const { planBytes, descriptionBytes } = await exportPdfPairBytes(project, backgroundDataUrl);
+  await savePdfPairWithDialog(baseName, planBytes, descriptionBytes);
 }
 
 export function loadDemoProject() {

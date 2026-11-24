@@ -145,7 +145,7 @@ export async function exportPngDataUrl(
   return url;
 }
 
-export async function exportPdfBytes(
+export async function exportPlanPdfBytes(
   project: Project,
   backgroundDataUrl: string | null,
 ): Promise<Uint8Array> {
@@ -155,11 +155,26 @@ export async function exportPdfBytes(
   const orientation = w >= h ? "landscape" : "portrait";
   const pdf = new jsPDF({ orientation, unit: "px", format: [w, h], hotfixes: ["px_scaling"] });
   pdf.addImage(url, "PNG", 0, 0, w, h);
+  return new Uint8Array(pdf.output("arraybuffer"));
+}
+
+export async function exportDescriptionPdfBytes(project: Project): Promise<Uint8Array> {
+  const pdf = new jsPDF({ orientation: "portrait", unit: "px", format: "a4", hotfixes: ["px_scaling"] });
   await registerPdfFonts(pdf);
-  addSymbolListPages(pdf, project);
-  addCableListPages(pdf, project);
-  const output = pdf.output("arraybuffer");
-  return new Uint8Array(output);
+  addSymbolListPages(pdf, project, false);
+  addCableListPages(pdf, project, true);
+  return new Uint8Array(pdf.output("arraybuffer"));
+}
+
+export async function exportPdfPairBytes(
+  project: Project,
+  backgroundDataUrl: string | null,
+): Promise<{ planBytes: Uint8Array; descriptionBytes: Uint8Array }> {
+  const [planBytes, descriptionBytes] = await Promise.all([
+    exportPlanPdfBytes(project, backgroundDataUrl),
+    exportDescriptionPdfBytes(project),
+  ]);
+  return { planBytes, descriptionBytes };
 }
 
 export function elementLabel(el: OverlayElement): string {
@@ -170,7 +185,7 @@ export function elementLabel(el: OverlayElement): string {
   return el.text;
 }
 
-function addSymbolListPages(pdf: jsPDF, project: Project) {
+function addSymbolListPages(pdf: jsPDF, project: Project, startOnNewPage: boolean) {
   const rows = collectSymbolList(project);
   addTablePages(pdf, {
     title: "Lista symboli",
@@ -178,10 +193,11 @@ function addSymbolListPages(pdf: jsPDF, project: Project) {
     widths: (tableWidth) => [82, 188, 72, tableWidth - 342],
     empty: "Brak symboli na widocznych warstwach.",
     rows: rows.map((row) => [row.label || "-", row.typeName || "-", row.groups || "-", row.description || "-"]),
+    startOnNewPage,
   });
 }
 
-function addCableListPages(pdf: jsPDF, project: Project) {
+function addCableListPages(pdf: jsPDF, project: Project, startOnNewPage: boolean) {
   const rows = collectCableList(project);
   addTablePages(pdf, {
     title: "Lista przewodów",
@@ -190,6 +206,7 @@ function addCableListPages(pdf: jsPDF, project: Project) {
     empty: "Brak przewodów na widocznych warstwach.",
     rows: rows.map((row) => [row.name || "-", row.color || "-", row.symbols || "-"]),
     colorColumn: 1,
+    startOnNewPage,
   });
 }
 
@@ -209,9 +226,10 @@ function addTablePages(
     empty: string;
     rows: string[][];
     colorColumn?: number;
+    startOnNewPage: boolean;
   },
 ) {
-  pdf.addPage("a4", "portrait");
+  if (table.startOnNewPage) pdf.addPage("a4", "portrait");
   const pageW = pdf.internal.pageSize.getWidth();
   const pageH = pdf.internal.pageSize.getHeight();
   const margin = 36;
