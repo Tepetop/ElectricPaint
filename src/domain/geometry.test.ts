@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   SYMBOL_SIZE,
   cableDash,
+  cablesNearPoint,
   findClosestCableSegment,
+  pickCablesAtPoint,
   formatScaleLength,
   labelOffsetFromWorld,
   lengthInMeters,
@@ -155,6 +157,45 @@ describe("geometria odcinków przewodu", () => {
     expect(hit?.index).toBe(1);
     expect(hit?.point).toEqual({ x: 10, y: 5 });
     expect(hit?.distance).toBe(2);
+  });
+
+  it("wybiera przewód pod kursorem, a nie ten narysowany wyżej", () => {
+    const lower = { id: "dolny", width: 2, points: [{ x: 0, y: 0 }, { x: 100, y: 0 }] };
+    const upper = { id: "gorny", width: 2, points: [{ x: 0, y: 4 }, { x: 100, y: 4 }] };
+    const pick = pickCablesAtPoint([lower, upper], { x: 40, y: 0 }, 1);
+    expect(pick.nearby.map((hit) => hit.id)).toEqual(["dolny", "gorny"]);
+    expect(pick.closest?.id).toBe("dolny");
+    expect(pick.ambiguous).toBe(false);
+  });
+
+  it("przy pokrywających się trasach wygrywa wierzchnia i wybór jest niejednoznaczny", () => {
+    const lower = { id: "dolny", width: 2, points: [{ x: 0, y: 10 }, { x: 80, y: 10 }] };
+    const upper = { id: "gorny", width: 2, points: [{ x: 0, y: 10 }, { x: 80, y: 10 }] };
+    const pick = pickCablesAtPoint([lower, upper], { x: 20, y: 10 }, 1);
+    expect(pick.closest?.id).toBe("gorny");
+    expect(pick.ambiguous).toBe(true);
+    expect(pick.nearby.map((hit) => hit.id)).toEqual(["gorny", "dolny"]);
+  });
+
+  it("po powiększeniu nie łapie sąsiada oddalonego na ekranie", () => {
+    const lower = { id: "dolny", width: 2, points: [{ x: 0, y: 0 }, { x: 100, y: 0 }] };
+    const upper = { id: "gorny", width: 2, points: [{ x: 0, y: 6 }, { x: 100, y: 6 }] };
+    const pick = pickCablesAtPoint([lower, upper], { x: 40, y: 0 }, 4);
+    expect(pick.closest?.id).toBe("dolny");
+    expect(pick.nearby.map((hit) => hit.id)).toEqual(["dolny"]);
+  });
+
+  it("zbiera sąsiedni przewód do listy wyboru", () => {
+    const onCursor = { id: "ten", width: 2, points: [{ x: 0, y: 0 }, { x: 100, y: 0 }] };
+    const beside = { id: "obok", width: 2, points: [{ x: 0, y: 10 }, { x: 100, y: 10 }] };
+    const hits = cablesNearPoint([onCursor, beside], { x: 30, y: 0 }, 1, 24);
+    expect(hits.map((hit) => hit.id)).toEqual(["ten", "obok"]);
+  });
+
+  it("łapie kliknięcie na krawędzi grubej kreski", () => {
+    const thick = { id: "gruby", width: 20, points: [{ x: 0, y: 0 }, { x: 50, y: 0 }] };
+    const pick = pickCablesAtPoint([thick], { x: 10, y: 9 }, 8);
+    expect(pick.closest?.id).toBe("gruby");
   });
 
   it("zwraca wzór kreskowania dla stylów przewodu", () => {

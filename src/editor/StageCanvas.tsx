@@ -1,8 +1,8 @@
 import Konva from "konva";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Circle, Image as KonvaImage, Layer, Line, Rect, Stage, Text, Transformer } from "react-konva";
-import { SYMBOL_SIZE, cableDash, findClosestCableSegment, formatScaleLength, labelOffsetFromWorld, polylineToFlat, segmentMidpoint, snapCablePoint, snapPoint, symbolLabelFontSize, symbolLabelPosition } from "../domain/geometry";
-import { GRID_SIZE, isCable, isSymbol, isText, type OverlayElement, type Point } from "../domain/types";
+import { SYMBOL_SIZE, CABLE_CHOICE_SCREEN_PX, cableDash, cableHitStrokeWidth, cablesNearPoint, findClosestCableSegment, formatScaleLength, labelOffsetFromWorld, pickCablesAtPoint, polylineToFlat, segmentMidpoint, snapCablePoint, snapPoint, symbolLabelFontSize, symbolLabelPosition } from "../domain/geometry";
+import { GRID_SIZE, isCable, isSymbol, isText, type CableRoute, type OverlayElement, type Point } from "../domain/types";
 import {
   canvasPointFromScreen,
   clearSelection,
@@ -56,6 +56,7 @@ export function StageCanvas() {
   const [bgImage, setBgImage] = useState<HTMLImageElement | null>(null);
   const [, setImagesReady] = useState(0);
   const [marquee, setMarquee] = useState<Box | null>(null);
+  const [cableChoices, setCableChoices] = useState<{ ids: string[]; x: number; y: number; additive: boolean } | null>(null);
   const [panning, setPanning] = useState(false);
   const lastPointer = useRef<Point | null>(null);
   const marqueeStart = useRef<Point | null>(null);
@@ -183,6 +184,66 @@ export function StageCanvas() {
     if (multiSelect) toggleSelection(id);
     else selectIds([id], shiftKey);
   }
+
+  function selectableCables(): CableRoute[] {
+    return painted.filter((el): el is CableRoute => isCable(el) && !locked.has(el.layerId));
+  }
+
+  function onCablePointer(e: Konva.KonvaEventObject<MouseEvent>, kind: "click" | "context" | "dblclick") {
+    e.cancelBubble = true;
+    if (tool !== "select") return;
+    const pointer = e.target.getStage()?.getPointerPosition();
+    if (!pointer) return;
+    const point = canvasPointFromScreen(pointer);
+    const cables = selectableCables();
+    const pick = pickCablesAtPoint(cables, point, zoom);
+    if (kind === "dblclick") {
+      if (!pick.closest || !selectedIds.includes(pick.closest.id)) return;
+      const hit = findClosestCableSegment(
+        cables.find((cable) => cable.id === pick.closest?.id)?.points ?? [],
+        point,
+      );
+      if (hit) insertCablePoint(pick.closest.id, hit.index, hit.point);
+      return;
+    }
+    const choices = kind === "context"
+      ? cablesNearPoint(cables, point, zoom, CABLE_CHOICE_SCREEN_PX)
+      : pick.nearby;
+    const showMenu = choices.length > 1 && (kind === "context" || pick.ambiguous);
+    if (!pick.closest && !showMenu) return;
+    if (showMenu) {
+      const host = wrapRef.current?.getBoundingClientRect();
+      setCableChoices({
+        ids: choices.map((hit) => hit.id),
+        x: e.evt.clientX - (host?.left ?? 0),
+        y: e.evt.clientY - (host?.top ?? 0),
+        additive: e.evt.shiftKey || multiSelect,
+      });
+    } else if (kind === "click") {
+      setCableChoices(null);
+    }
+    const targetId = pick.closest?.id ?? choices[0]?.id;
+    if (!targetId) return;
+    if (showMenu) selectIds([targetId], e.evt.shiftKey || multiSelect);
+    else selectElement(targetId, e.evt.shiftKey);
+  }
+
+  useEffect(() => {
+    if (!cableChoices) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setCableChoices(null);
+    };
+    const onPointer = (event: MouseEvent) => {
+      if ((event.target as HTMLElement | null)?.closest?.(".cable-choices")) return;
+      setCableChoices(null);
+    };
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("mousedown", onPointer);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("mousedown", onPointer);
+    };
+  }, [cableChoices]);
 
   function onMouseDown(evt: Konva.KonvaEventObject<MouseEvent>) {
     const isPan = tool === "pan" || space.current || evt.evt.button === 1;
@@ -330,7 +391,9 @@ export function StageCanvas() {
                     selected={selected}
                     locked={isLocked}
                     tool={tool}
-                    onSelect={(shiftKey) => selectElement(el.id, shiftKey)}
+                    zoom={zoom}
+                    onCablePointer={onCablePointer}
+                    pickAt={(point) => pickCablesAtPoint(selectableCables(), point, zoom)}
                     onRef={(node) => {
                       if (node) nodeRefs.current.set(el.id, node);
                       else nodeRefs.current.delete(el.id);
@@ -486,6 +549,40 @@ export function StageCanvas() {
               ))}
           </Layer>
         </Stage>
+        {cableChoices && (
+          <div
+            className="cable-choices"
+            role="menu"
+            aria-label="Wybierz przewód"
+            onMouseDown={(event) => event.stopPropagation()}
+            style={{
+              left: Math.max(8, Math.min(cableChoices.x, Math.max(8, viewport.width - 248))),
+              top: Math.max(8, cableChoices.y),
+              transform: cableChoices.y > viewport.height * 0.55 ? "translateY(calc(-100% - 8px))" : undefined,
+            }}
+          >
+            <p>Wybierz przewód</p>
+            {cableChoices.ids.map((id) => {
+              const cable = project.elements.find((item) => item.id === id);
+              if (!cable || !isCable(cable)) return null;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="menuitem"
+                  className={selectedIds.includes(id) ? "active" : ""}
+                  onClick={() => {
+                    selectIds([id], cableChoices.additive);
+                    setCableChoices(null);
+                  }}
+                >
+                  <span className="swatch" style={{ background: cable.color }} />
+                  {cable.name}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
       {!backgroundDataUrl && (
         <div className="empty-hint">
@@ -560,14 +657,18 @@ function CableShape({
   selected,
   locked,
   tool,
-  onSelect,
+  zoom,
+  onCablePointer,
+  pickAt,
   onRef,
 }: {
   el: Extract<OverlayElement, { type: "cable" }>;
   selected: boolean;
   locked: boolean;
   tool: string;
-  onSelect: (shiftKey: boolean) => void;
+  zoom: number;
+  onCablePointer: (e: Konva.KonvaEventObject<MouseEvent>, kind: "click" | "context" | "dblclick") => void;
+  pickAt: (point: Point) => { closest: { id: string } | null; ambiguous: boolean };
   onRef: (node: Konva.Line | null) => void;
 }) {
   const [editPoints, setEditPoints] = useState<Point[] | null>(null);
@@ -593,22 +694,24 @@ function CableShape({
         stroke={el.color}
         strokeWidth={el.width}
         dash={cableDash(el.style)}
-        hitStrokeWidth={16}
+        hitStrokeWidth={cableHitStrokeWidth(el.width, zoom)}
         lineCap="round"
         lineJoin="round"
         onClick={(e) => {
           e.cancelBubble = true;
-          if (locked || tool !== "select") return;
-          onSelect(e.evt.shiftKey);
+          if (tool !== "select") return;
+          onCablePointer(e, "click");
         }}
         onDblClick={(e) => {
           e.cancelBubble = true;
-          if (!canEdit) return;
-          const pointer = e.target.getStage()?.getPointerPosition();
-          if (!pointer) return;
-          const hit = findClosestCableSegment(el.points, canvasPointFromScreen(pointer));
-          if (hit) insertCablePoint(el.id, hit.index, hit.point);
+          if (tool !== "select") return;
+          onCablePointer(e, "dblclick");
         }}
+        onContextMenu={tool === "select" ? (e) => {
+          e.cancelBubble = true;
+          e.evt.preventDefault();
+          onCablePointer(e, "context");
+        } : undefined}
       />
       {canEdit &&
         points.map((point, index) => (
@@ -634,6 +737,21 @@ function CableShape({
               if (next) commitCablePoints(el.id, next);
               editPointsRef.current = null;
               setEditPoints(null);
+            }}
+            onClick={(e) => {
+              e.cancelBubble = true;
+              if (dragged.current) {
+                dragged.current = false;
+                return;
+              }
+              if (tool !== "select") return;
+              onCablePointer(e, "click");
+            }}
+            onContextMenu={(e) => {
+              e.cancelBubble = true;
+              e.evt.preventDefault();
+              if (tool !== "select") return;
+              onCablePointer(e, "context");
             }}
           />
         ))}
@@ -666,7 +784,20 @@ function CableShape({
                   dragged.current = false;
                   return;
                 }
+                const pointer = e.target.getStage()?.getPointerPosition();
+                if (!pointer) return;
+                const pick = pickAt(canvasPointFromScreen(pointer));
+                if (pick.ambiguous || pick.closest?.id !== el.id) {
+                  onCablePointer(e, "click");
+                  return;
+                }
                 insertCablePoint(el.id, index, mid);
+              }}
+              onContextMenu={(e) => {
+                e.cancelBubble = true;
+                e.evt.preventDefault();
+                if (tool !== "select") return;
+                onCablePointer(e, "context");
               }}
             />
           );

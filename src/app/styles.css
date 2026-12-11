@@ -228,3 +228,21 @@ input, select, textarea {
 .hidden-file { display: none; }
 .legend { font-size: 12px; color: var(--muted); }
 .swatch { width: 12px; height: 12px; border-radius: 50%; display: inline-block; margin-right: 6px; vertical-align: middle; }
+.cable-choices {
+  position: absolute;
+  z-index: 6;
+  min-width: 180px;
+  max-width: 260px;
+  max-height: 240px;
+  overflow: auto;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-shadow: 0 8px 24px #0008;
+}
+.cable-choices p { margin: 0 4px 2px; font-size: 12px; color: var(--muted); }
+.cable-choices button { text-align: left; }

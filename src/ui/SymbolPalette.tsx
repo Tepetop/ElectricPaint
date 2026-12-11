@@ -65,7 +65,7 @@ export function SymbolPalette() {
       </div>
       {tool === "select" && (
         <div className="section">
-          <p className="legend">{multiSelect ? "Klikaj symbole, aby dodawać je do zaznaczenia lub usuwać z niego. Zaznaczone elementy przeniesiesz razem w polu Warstwa po prawej." : "Wybierz wiele symboli przyciskiem Wybór wielu, klawiszem Shift albo przeciągając ramkę na rzucie."}</p>
+          <p className="legend">{multiSelect ? "Klikaj symbole, aby dodawać je do zaznaczenia lub usuwać z niego. Zaznaczone elementy przeniesiesz razem w polu Warstwa po prawej." : "Wybierz wiele symboli przyciskiem Wybór wielu, klawiszem Shift albo przeciągając ramkę na rzucie."} Klik zaznacza przewód leżący pod kursorem. Gdy trasy leżą jedna na drugiej, pojawia się lista. PPM na przewodzie pokazuje też te obok.</p>
           {selectedIds.length > 0 && <button type="button" onClick={clearSelection}>Wyczyść zaznaczenie ({selectedIds.length})</button>}
         </div>
       )}

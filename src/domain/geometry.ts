@@ -179,3 +179,48 @@ export function findClosestCableSegment(
   }
   return best;
 }
+
+/** Średnica strefy kliknięcia w pikselach ekranu. Grubsza kreska i tak łapie klik na całej swojej szerokości. */
+export const CABLE_HIT_SCREEN_PX = 10;
+/** Różnica odległości (piksele ekranu), poniżej której kilka przewodów trzeba wskazać z listy. */
+export const CABLE_AMBIGUOUS_SCREEN_PX = 2;
+/** PPM zbiera sąsiednie przewody w tej średnicy, nawet gdy klik jednoznacznie trafia w jeden z nich. */
+export const CABLE_CHOICE_SCREEN_PX = 24;
+
+export type CableHit = { id: string; distance: number };
+
+export function cableHitStrokeWidth(strokeWidth: number, zoom: number): number {
+  const safeZoom = zoom > 0 ? zoom : 1;
+  return Math.max(strokeWidth, CABLE_HIT_SCREEN_PX / safeZoom);
+}
+
+export function cablesNearPoint(
+  cables: { id: string; points: Point[]; width: number }[],
+  point: Point,
+  zoom: number,
+  screenPx: number,
+): CableHit[] {
+  const safeZoom = zoom > 0 ? zoom : 1;
+  const hits: { id: string; distance: number; order: number }[] = [];
+  cables.forEach((cable, order) => {
+    const found = findClosestCableSegment(cable.points, point);
+    if (!found) return;
+    const limit = Math.max(cable.width / 2, screenPx / safeZoom / 2);
+    if (found.distance <= limit) hits.push({ id: cable.id, distance: found.distance, order });
+  });
+  hits.sort((a, b) => a.distance - b.distance || b.order - a.order);
+  return hits.map(({ id, distance }) => ({ id, distance }));
+}
+
+export function pickCablesAtPoint(
+  cables: { id: string; points: Point[]; width: number }[],
+  point: Point,
+  zoom: number,
+): { closest: CableHit | null; nearby: CableHit[]; ambiguous: boolean } {
+  const safeZoom = zoom > 0 ? zoom : 1;
+  const nearby = cablesNearPoint(cables, point, safeZoom, CABLE_HIT_SCREEN_PX);
+  const closest = nearby[0] ?? null;
+  const ambiguous = nearby.length > 1
+    && nearby[1].distance - nearby[0].distance <= CABLE_AMBIGUOUS_SCREEN_PX / safeZoom;
+  return { closest, nearby, ambiguous };
+}
