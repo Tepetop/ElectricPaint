@@ -39,8 +39,9 @@ input, select, textarea {
   height: 100%;
   display: grid;
   grid-template-columns: 270px 1fr 320px;
-  grid-template-rows: 52px 40px minmax(0, 1fr) 28px;
+  grid-template-rows: 40px 52px 40px minmax(0, 1fr) 28px;
   grid-template-areas:
+    "modules modules modules"
     "toolbar toolbar toolbar"
     "tabs tabs tabs"
     "left canvas right"
@@ -48,8 +49,34 @@ input, select, textarea {
 }
 .shell.start {
   grid-template-columns: 1fr;
-  grid-template-rows: 1fr;
-  grid-template-areas: "start";
+  grid-template-rows: 40px 1fr;
+  grid-template-areas:
+    "modules"
+    "start";
+}
+.shell.switchboard {
+  grid-template-columns: 1fr;
+  grid-template-rows: 40px minmax(0, 1fr);
+  grid-template-areas:
+    "modules"
+    "sb";
+}
+.shell.switchboard .sb-workspace {
+  grid-area: sb;
+}
+.module-bar {
+  grid-area: modules;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  background: var(--bg-2);
+  border-bottom: 1px solid var(--line);
+}
+.module-bar button[aria-pressed="true"] {
+  background: #3a2f1c;
+  border-color: var(--accent);
+  color: var(--accent);
 }
 .start-screen {
   grid-area: start;
@@ -101,7 +128,8 @@ input, select, textarea {
   overflow: auto;
   padding: 10px;
 }
-.right-panel { border-right: none; border-left: 1px solid var(--line); }
+.left-panel { grid-area: left; }
+.right-panel { grid-area: right; border-right: none; border-left: 1px solid var(--line); }
 .panel-title { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
 .search { width: 100%; margin-bottom: 8px; }
 .tool-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }

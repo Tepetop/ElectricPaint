@@ -195,6 +195,33 @@ test("ekran startowy nie ma zakładek", async ({ page }) => {
   await expect(page.getByRole("tab")).toHaveCount(0);
 });
 
+test("moduł projektowania rozdzielnicy i powrót do rzutów", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Nowy projekt" }).click();
+  await page.evaluate(() => {
+    window.__ep!.setPendingSymbol("switch-single");
+    window.__ep!.placeAt({ x: 100, y: 100 });
+  });
+  expect(await page.evaluate(() => window.__ep!.getEditorState().project.elements.length)).toBe(1);
+
+  await page.getByRole("button", { name: "Projektowanie rozdzielnicy" }).click();
+  await expect(page.getByTestId("switchboard-workspace")).toBeVisible();
+  await expect(page.getByText("Katalog")).toBeVisible();
+
+  await page.evaluate(() => {
+    window.__sb!.dispatch({ type: "ADD_DEVICE", kind: "mcb", row: 0, startModule: 0 });
+  });
+  await expect(page.getByRole("heading", { name: "Wyłącznik nadprądowy" })).toBeVisible();
+  await page.getByRole("textbox", { name: "Opis obwodu" }).fill("Gniazda kuchnia");
+  expect(await page.evaluate(() => window.__sb!.getState().history.present.devices[0]!.label)).toBe("Gniazda kuchnia");
+
+  await page.getByRole("button", { name: "Rzuty instalacji" }).click();
+  expect(await page.evaluate(() => window.__ep!.getEditorState().project.elements.length)).toBe(1);
+
+  await page.getByRole("button", { name: "Projektowanie rozdzielnicy" }).click();
+  expect(await page.evaluate(() => window.__sb!.getState().history.present.devices[0]!.label)).toBe("Gniazda kuchnia");
+});
+
 test("Esc czyści zaznaczenie", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Nowy projekt" }).click();

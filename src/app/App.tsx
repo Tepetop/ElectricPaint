@@ -14,12 +14,26 @@ import {
   saveProject,
 } from "../services/documentActions";
 import { isTauri, pickOpenPath, readBytesFromPath } from "../services/desktop";
-import { closeTab, fitView, getEditorState, hasUnsavedTabs, newProject, setRestoreAvailable, switchTab, useEditor } from "../state/editorStore";
+import {
+  closeTab,
+  fitView,
+  getEditorState,
+  hasUnsavedTabs,
+  newProject,
+  setRestoreAvailable,
+  switchTab,
+  useEditor,
+} from "../state/editorStore";
+import { createNewBoardProject, openBoardProjectFile, saveBoardProject } from "../switchboard/services/boardFiles";
+import { hasUnsavedBoard } from "../switchboard/state/boardStore";
+import { SwitchboardWorkspace } from "../switchboard/SwitchboardWorkspace";
 import { RightPanel } from "../ui/RightPanel";
 import { StatusBar } from "../ui/StatusBar";
 import { SymbolPalette } from "../ui/SymbolPalette";
 import { Toolbar } from "../ui/Toolbar";
 import "./styles.css";
+
+export type AppModule = "floorplan" | "switchboard";
 
 function browserOpenPicker() {
   return (window as Window & {
@@ -46,10 +60,16 @@ function isFloorPlanFile(file: File) {
   );
 }
 
+function shellClass(module: AppModule, showEditor: boolean): string {
+  if (module === "switchboard") return "shell switchboard";
+  return showEditor ? "shell" : "shell start";
+}
+
 export function App() {
   const openRef = useRef<HTMLInputElement>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const openActionRef = useRef<() => void>(() => {});
+  const moduleRef = useRef<AppModule>("floorplan");
   const restoreAvailable = useEditor((s) => s.restoreAvailable);
   const tabs = useEditor((s) => s.tabs);
   const activeTabId = useEditor((s) => s.activeTabId);
@@ -58,6 +78,9 @@ export function App() {
   const [pdfPrompt, setPdfPrompt] = useState<{ file: File; pages: number; tabId: string } | null>(null);
   const [page, setPage] = useState(1);
   const [importError, setImportError] = useState<string | null>(null);
+  const [appModule, setAppModule] = useState<AppModule>("floorplan");
+
+  moduleRef.current = appModule;
 
   useEffect(() => {
     void preloadSymbolImages();
@@ -65,13 +88,32 @@ export function App() {
     const timer = window.setInterval(() => void persistAutosave(), 20000);
     const onLeave = (e: BeforeUnloadEvent) => {
       void persistAutosave();
-      if (isTauri() || !hasUnsavedTabs()) return;
+      if (isTauri() || (!hasUnsavedTabs() && !hasUnsavedBoard())) return;
       e.preventDefault();
     };
     const onKeys = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
       if (target.tagName === "INPUT" || target.tagName === "TEXTAREA") return;
       const ctrl = e.ctrlKey || e.metaKey;
+      if (moduleRef.current === "switchboard") {
+        if (ctrl && e.key.toLowerCase() === "s") {
+          e.preventDefault();
+          void saveBoardProject(e.shiftKey);
+        }
+        if (ctrl && e.key.toLowerCase() === "o") {
+          e.preventDefault();
+          if (isTauri()) {
+            void openBoardProjectFile().catch(() => undefined);
+          } else {
+            document.querySelector<HTMLInputElement>('[data-testid="open-board-json"]')?.click();
+          }
+        }
+        if (ctrl && e.key.toLowerCase() === "n") {
+          e.preventDefault();
+          createNewBoardProject();
+        }
+        return;
+      }
       if (ctrl && e.key.toLowerCase() === "s") {
         e.preventDefault();
         if (getEditorState().tabs.length === 0) return;
@@ -95,12 +137,12 @@ export function App() {
         const win = getCurrentWindow();
         unlistenClose = await win.onCloseRequested(async (event) => {
           await persistAutosave();
-          if (!hasUnsavedTabs()) return;
+          if (!hasUnsavedTabs() && !hasUnsavedBoard()) return;
           event.preventDefault();
           const { ask } = await import("@tauri-apps/plugin-dialog");
           let discard = true;
           try {
-            discard = await ask("Otwarte rzuty mają niezapisane zmiany. Zamknąć aplikację?", {
+            discard = await ask("Są niezapisane zmiany. Zamknąć aplikację?", {
               title: "ElectricPaint",
               kind: "warning",
             });
@@ -127,8 +169,8 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (needsInitialFit) fitView();
-  }, [activeTabId, needsInitialFit, viewport.width, viewport.height]);
+    if (appModule === "floorplan" && needsInitialFit) fitView();
+  }, [appModule, activeTabId, needsInitialFit, viewport.width, viewport.height]);
 
   async function onImportFile(file: File | undefined, chosenPage?: number, tabId = getEditorState().activeTabId) {
     if (!file) return;
@@ -212,10 +254,28 @@ export function App() {
   };
 
   const showEditor = tabs.length > 0;
+  const floorplanActive = appModule === "floorplan";
 
   return (
-    <div className={showEditor ? "shell" : "shell start"}>
-      {showEditor ? (
+    <div className={shellClass(appModule, showEditor)}>
+      <nav className="module-bar" aria-label="Moduły aplikacji">
+        <button
+          type="button"
+          aria-pressed={floorplanActive}
+          onClick={() => setAppModule("floorplan")}
+        >
+          Rzuty instalacji
+        </button>
+        <button
+          type="button"
+          aria-pressed={!floorplanActive}
+          onClick={() => setAppModule("switchboard")}
+        >
+          Projektowanie rozdzielnicy
+        </button>
+      </nav>
+
+      {floorplanActive && showEditor ? (
         <>
           <Toolbar
             onNew={() => newProject()}
@@ -246,14 +306,22 @@ export function App() {
           <RightPanel />
           <StatusBar />
         </>
-      ) : (
+      ) : null}
+
+      {floorplanActive && !showEditor ? (
         <div className="start-screen">
           <h1>ElectricPaint</h1>
           <button type="button" onClick={() => newProject()}>Nowy projekt</button>
           <button type="button" onClick={() => openActionRef.current()}>Otwórz projekt</button>
           <button type="button" onClick={loadDemoProject}>Przykład</button>
+          <button type="button" onClick={() => setAppModule("switchboard")}>
+            Projektowanie rozdzielnicy
+          </button>
         </div>
-      )}
+      ) : null}
+
+      <SwitchboardWorkspace active={appModule === "switchboard"} />
+
       <input
         ref={openRef}
         className="hidden-file"
@@ -285,7 +353,7 @@ export function App() {
           void onImportFile(file);
         }}
       />
-      {restoreAvailable && (
+      {restoreAvailable && floorplanActive && (
         <div className="banner">
           Znaleziono autosave.
           <button type="button" onClick={() => void restoreAutosave()}>Przywróć</button>

@@ -1,0 +1,246 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { isTauri } from "../services/desktop";
+import { Board } from "./board/Board";
+import type { ResizeBlock } from "./model/reducer";
+import {
+  createNewBoardProject,
+  exportBoardPng,
+  exportBoardSvg,
+  openBoardProjectFile,
+  saveBoardProject,
+} from "./services/boardFiles";
+import {
+  dispatchBoard,
+  getBoardState,
+  setBoardPan,
+  setBoardScale,
+  setExportTheme,
+  setPendingKind,
+  useBoard,
+} from "./state/boardStore";
+import { Inspector } from "./ui/Inspector";
+import { Palette } from "./ui/Palette";
+import { TopBar } from "./ui/TopBar";
+import "./switchboard.css";
+
+type Props = {
+  active: boolean;
+};
+
+export function SwitchboardWorkspace({ active }: Props) {
+  const history = useBoard((s) => s.history);
+  const scale = useBoard((s) => s.scale);
+  const pan = useBoard((s) => s.pan);
+  const pendingKind = useBoard((s) => s.pendingKind);
+  const exportTheme = useBoard((s) => s.exportTheme);
+  const dirty = useBoard((s) => s.dirty);
+  const filePath = useBoard((s) => s.filePath);
+  const [resizeBlock, setResizeBlock] = useState<ResizeBlock | null>(null);
+  const [toast, setToast] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const showToast = useCallback((msg: string) => {
+    setToast(msg);
+    window.setTimeout(() => setToast(null), 3200);
+  }, []);
+
+  const dispatch = useCallback((action: Parameters<typeof dispatchBoard>[0]) => {
+    if (action.type === "REQUEST_RESIZE" && !action.confirmDrop) {
+      const block = dispatchBoard(action);
+      if (block) {
+        setResizeBlock(block);
+        return;
+      }
+      return;
+    }
+    dispatchBoard(action);
+  }, []);
+
+  useEffect(() => {
+    window.__sb = { dispatch: dispatchBoard, getState: getBoardState };
+    return () => {
+      delete window.__sb;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!active) return;
+    const onKey = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement)?.tagName;
+      const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) {
+        e.preventDefault();
+        dispatchBoard({ type: "UNDO" });
+        return;
+      }
+      if (
+        (e.ctrlKey || e.metaKey) &&
+        (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey))
+      ) {
+        e.preventDefault();
+        dispatchBoard({ type: "REDO" });
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d" && history.selectedId) {
+        e.preventDefault();
+        dispatchBoard({ type: "DUPLICATE_DEVICE", id: history.selectedId });
+        return;
+      }
+      if (!typing && (e.key === "Delete" || e.key === "Backspace") && history.selectedId) {
+        e.preventDefault();
+        dispatchBoard({ type: "DELETE_DEVICE", id: history.selectedId });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [active, history.selectedId]);
+
+  const onOpenJson = () => {
+    void (async () => {
+      try {
+        if (isTauri()) {
+          await openBoardProjectFile();
+          showToast("Wczytano projekt");
+          return;
+        }
+        fileRef.current?.click();
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Błąd otwierania");
+      }
+    })();
+  };
+
+  const onFile = async (file: File | undefined) => {
+    if (!file) return;
+    try {
+      await openBoardProjectFile(file);
+      showToast("Wczytano projekt");
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Błąd importu");
+    }
+  };
+
+  const onNewProject = () => {
+    if (
+      history.present.devices.length > 0 &&
+      !window.confirm("Utworzyć nowy projekt? Bieżący układ zostanie zastąpiony (można cofnąć).")
+    ) {
+      return;
+    }
+    createNewBoardProject();
+    setPendingKind(null);
+  };
+
+  return (
+    <div className="sb-workspace" hidden={!active} data-testid="switchboard-workspace">
+      <TopBar
+        history={history}
+        dispatch={dispatch}
+        scale={scale}
+        onScaleChange={setBoardScale}
+        exportTheme={exportTheme}
+        onExportThemeChange={setExportTheme}
+        onSaveJson={() => {
+          void saveBoardProject(false).catch((e) =>
+            showToast(e instanceof Error ? e.message : "Błąd zapisu"),
+          );
+        }}
+        onSaveJsonAs={() => {
+          void saveBoardProject(true).catch((e) =>
+            showToast(e instanceof Error ? e.message : "Błąd zapisu"),
+          );
+        }}
+        onOpenJson={onOpenJson}
+        onExportSvg={() => {
+          void exportBoardSvg().catch((e) =>
+            showToast(e instanceof Error ? e.message : "Błąd SVG"),
+          );
+        }}
+        onExportPng={() => {
+          void exportBoardPng().catch((e) =>
+            showToast(e instanceof Error ? e.message : "Błąd PNG"),
+          );
+        }}
+        onNewProject={onNewProject}
+        onRequestResize={(rows, modules) =>
+          dispatch({ type: "REQUEST_RESIZE", rows, modulesPerRow: modules })
+        }
+        dirty={dirty}
+        filePath={filePath}
+      />
+
+      <div className="sb-workspace-body">
+        <Palette
+          activeKind={pendingKind}
+          onPick={(kind) => {
+            setPendingKind(null);
+            window.setTimeout(() => setPendingKind(kind), 0);
+          }}
+        />
+        <Board
+          history={history}
+          dispatch={dispatchBoard}
+          scale={scale}
+          onScaleChange={setBoardScale}
+          pan={pan}
+          onPanChange={setBoardPan}
+          pendingKind={pendingKind}
+          onCancelPending={() => setPendingKind(null)}
+        />
+        <Inspector
+          project={history.present}
+          selectedId={history.selectedId}
+          dispatch={dispatchBoard}
+        />
+      </div>
+
+      <input
+        ref={fileRef}
+        type="file"
+        accept="application/json,.json"
+        className="hidden-file"
+        data-testid="open-board-json"
+        onChange={(e) => {
+          void onFile(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+
+      {resizeBlock ? (
+        <div className="modal-backdrop">
+          <div className="modal" role="dialog" aria-modal="true">
+            <h3>Zmniejszenie obudowy</h3>
+            <p>
+              {resizeBlock.victims.length} aparat(ów) wypadnie poza nowy obrys (
+              {resizeBlock.rows} rzędów × {resizeBlock.modulesPerRow} modułów) i zostanie
+              usuniętych.
+            </p>
+            <div className="row" style={{ justifyContent: "flex-end", marginTop: 12 }}>
+              <button type="button" onClick={() => setResizeBlock(null)}>
+                Anuluj
+              </button>
+              <button
+                type="button"
+                className="danger"
+                onClick={() => {
+                  dispatchBoard({
+                    type: "REQUEST_RESIZE",
+                    rows: resizeBlock.rows,
+                    modulesPerRow: resizeBlock.modulesPerRow,
+                    confirmDrop: true,
+                  });
+                  setResizeBlock(null);
+                }}
+              >
+                Usuń i zmniejsz
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
+      {toast ? <div className="sb-toast">{toast}</div> : null}
+    </div>
+  );
+}

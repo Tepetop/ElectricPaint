@@ -62,16 +62,19 @@ export async function readBytesFromPath(path: string): Promise<Uint8Array> {
 }
 
 export async function pickOpenPath(): Promise<string | null> {
+  return pickOpenFileWithFilters([
+    {
+      name: "ElectricPaint i rzuty",
+      extensions: ["epaint", "pdf", "png", "jpg", "jpeg", "webp", "dxf"],
+    },
+  ]);
+}
+
+export async function pickOpenFileWithFilters(
+  filters: { name: string; extensions: string[] }[],
+): Promise<string | null> {
   if (!isTauri()) return null;
   const { open } = await import("@tauri-apps/plugin-dialog");
-  const selected = await open({
-    multiple: false,
-    filters: [
-      {
-        name: "ElectricPaint i rzuty",
-        extensions: ["epaint", "pdf", "png", "jpg", "jpeg", "webp", "dxf"],
-      },
-    ],
-  });
+  const selected = await open({ multiple: false, filters });
   return typeof selected === "string" ? selected : null;
 }

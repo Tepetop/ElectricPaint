@@ -7,6 +7,8 @@ declare module "pdfjs-dist/build/pdf.worker.min.mjs?url" {
 
 import type { Point, SymbolKind } from "./domain/types";
 import type { EditorState, Tool } from "./state/editorStore";
+import type { ProjectAction } from "./switchboard/model/reducer";
+import type { BoardUiState } from "./switchboard/state/boardStore";
 
 declare global {
   interface Window {
@@ -17,6 +19,10 @@ declare global {
       setTool: (tool: Tool) => void;
       finishCable: () => void;
       getEditorState: () => EditorState;
+    };
+    __sb?: {
+      dispatch: (action: ProjectAction) => unknown;
+      getState: () => BoardUiState;
     };
   }
 }

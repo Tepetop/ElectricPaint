@@ -4,9 +4,18 @@ Lokalna, desktopowa aplikacja do nanoszenia symboli i tras instalacji elektryczn
 
 ## Funkcje
 
+### Moduły
+
+Aplikacja ma dwa główne moduły przełączane w górnym pasku:
+
+- **Rzuty instalacji** — dotychczasowy edytor rzutów, warstw, symboli i tras.
+- **Projektowanie rozdzielnicy** — układ aparatów na szynach DIN (MCB, RCD, RCBO, rozłączniki, SPD, bloki, zaślepki). Projekt rozdzielnicy zapisuje się osobno jako plik `.json`, z autosave w przeglądarce oraz eksportem SVG/PNG (także przez okna dialogowe Tauri). Stan obu modułów zostaje przy przełączaniu.
+
+Z ekranu startowego można wejść w **Projektowanie rozdzielnicy** jednym przyciskiem.
+
 ### Zakładki
 
-Każda zakładka to osobny rzut i osobny plik `.epaint` — na przykład kolejne piętra. **Nowy**, **Otwórz**, **Przykład** i Ctrl+N dodają zakładkę, a nie zastępują otwartego rzutu. **Zapisz**, **Zapisz jako** i eksport dotyczą aktywnej zakładki.
+Każda zakładka w module rzutów to osobny rzut i osobny plik `.epaint` — na przykład kolejne piętra. **Nowy**, **Otwórz**, **Przykład** i Ctrl+N dodają zakładkę, a nie zastępują otwartego rzutu. **Zapisz**, **Zapisz jako** i eksport dotyczą aktywnej zakładki.
 
 Aplikacja startuje od ekranu startowego. Żeby otworzyć rzut, trzeba kliknąć **Nowy projekt**, **Otwórz projekt** albo **Przykład**. Przełączenie zakładki zostawia przy niej zaznaczenie, szkic przewodu, szkic skali, powiększenie, przesunięcie widoku oraz własną historię cofania. Zamknięcie ostatniej zakładki wraca do ekranu startowego, a nie do pustego rzutu. Otwarcie pliku, który jest już w innej zakładce, pokazuje ostrzeżenie, bo drugi zapis nadpisze ten sam plik.
 
