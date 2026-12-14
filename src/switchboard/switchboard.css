@@ -71,7 +71,7 @@
 
 .sb-workspace-body {
   display: grid;
-  grid-template-columns: 220px 1fr 260px;
+  grid-template-columns: 232px minmax(0, 1fr) 286px;
   min-height: 0;
   flex: 1;
 }
@@ -135,13 +135,42 @@
   display: block;
   color: var(--muted);
   font-size: 0.7rem;
+  overflow-wrap: anywhere;
 }
 
 .sb-palette-swatch {
-  width: 0.7rem;
-  height: 2rem;
-  border-radius: 3px;
+  width: 2rem;
+  height: 2.75rem;
   flex: 0 0 auto;
+}
+
+.sb-model-preview {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 0.75rem 0;
+  padding: 0.75rem;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.sb-model-preview svg {
+  width: 45%;
+  height: 9rem;
+  flex-shrink: 0;
+}
+
+.sb-model-preview div {
+  display: grid;
+  gap: 0.35rem;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.sb-model-preview strong {
+  color: var(--text);
+  font-size: 0.85rem;
 }
 
 .sb-insp-field {
@@ -155,6 +184,8 @@
 
 .sb-insp-field input,
 .sb-insp-field select {
+  min-width: 0;
+  width: 100%;
   background: var(--bg);
   border: 1px solid var(--line);
   border-radius: 6px;

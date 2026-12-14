@@ -32,4 +32,20 @@ describe("SwitchboardWorkspace", () => {
     expect(screen.getByTestId("switchboard-workspace")).toHaveAttribute("hidden");
     expect(getBoardState().history.present.devices).toHaveLength(1);
   });
+
+  it("filtruje modele, blokuje kolizję i pozwala wrócić do edycji ręcznej", async () => {
+    const user = userEvent.setup();
+    dispatchBoard({ type: "ADD_DEVICE", kind: "mcb", row: 0, startModule: 2 });
+    dispatchBoard({ type: "ADD_DEVICE", kind: "rcd", row: 0, startModule: 0 });
+    const { container } = render(<SwitchboardWorkspace active />);
+    await user.selectOptions(screen.getByRole("combobox", { name: "Producent" }), "Hager");
+    expect(screen.getByRole("option", { name: /CDA440J.*brak miejsca/ })).toBeDisabled();
+    expect(screen.queryByRole("option", { name: /MBN116E|A9Z21240/ })).toBeNull();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Model" }), "CDA263J");
+    expect(container.querySelector(".board-svg [data-model='CDA263J']")).toHaveTextContent("63A");
+    expect(screen.queryByRole("combobox", { name: "Prąd" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /Odłącz model/ }));
+    expect(screen.getByRole("combobox", { name: "Prąd" })).toHaveValue("63");
+    expect(container.querySelector(".board-svg [data-model]")).toBeNull();
+  });
 });

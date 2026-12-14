@@ -6,11 +6,10 @@ import {
   type PointerEvent as ReactPointerEvent,
   type WheelEvent as ReactWheelEvent,
 } from "react";
-import { createDevice } from "../model/catalog";
 import type { ProjectAction } from "../model/reducer";
 import { canPlace } from "../model/rules";
-import type { DeviceKind, HistoryState } from "../model/types";
-import { PX_PER_MM, computeLayout, hitTestSlot } from "./geometry";
+import type { DeviceItem, HistoryState } from "../model/types";
+import { MODULE_MM, PX_PER_MM, computeLayout, hitTestSlot } from "./geometry";
 import { BoardScene, type GhostPreview } from "./BoardScene";
 import { DARK_THEME } from "./theme";
 
@@ -21,14 +20,14 @@ interface BoardProps {
   onScaleChange: (s: number) => void;
   pan: { x: number; y: number };
   onPanChange: (pan: { x: number; y: number }) => void;
-  pendingKind: DeviceKind | null;
+  pending: DeviceItem | null;
   onCancelPending: () => void;
 }
 
 type DragMode =
   | { type: "pan"; lastX: number; lastY: number }
-  | { type: "move"; id: string; widthModules: number }
-  | { type: "place"; kind: DeviceKind; widthModules: number };
+  | { type: "move"; id: string; widthModules: number; offset: number }
+  | { type: "place"; device: DeviceItem; widthModules: number };
 
 function pointerToMm(
   e: { clientX: number; clientY: number },
@@ -49,7 +48,7 @@ export function Board({
   onScaleChange,
   pan,
   onPanChange,
-  pendingKind,
+  pending,
   onCancelPending,
 }: BoardProps) {
   const project = history.present;
@@ -59,10 +58,9 @@ export function Board({
   const layout = computeLayout(project);
 
   useEffect(() => {
-    if (!pendingKind) return;
-    const probe = createDevice(pendingKind, project.supply, 0, 0, "__w");
-    setDrag({ type: "place", kind: pendingKind, widthModules: probe.widthModules });
-  }, [pendingKind, project.supply]);
+    setGhost(null);
+    setDrag(pending ? { type: "place", device: pending, widthModules: pending.widthModules } : null);
+  }, [pending]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -84,13 +82,14 @@ export function Board({
   const computeGhost = useCallback(
     (
       e: { clientX: number; clientY: number },
-      widthModules: number,
-      ignoreId?: string,
+      mode: Exclude<DragMode, { type: "pan" }>,
     ): GhostPreview | null => {
       const svg = getSvg();
       if (!svg) return null;
       const { x, y } = pointerToMm(e, svg, scale);
-      const slot = hitTestSlot(project, layout, x, y, widthModules);
+      const { widthModules } = mode;
+      const ignoreId = mode.type === "move" ? mode.id : undefined;
+      const slot = hitTestSlot(project, layout, mode.type === "move" ? x - mode.offset : x, y, widthModules);
       if (!slot) return null;
       const probe = {
         id: ignoreId ?? "__ghost__",
@@ -110,10 +109,13 @@ export function Board({
     if (drag?.type === "place") return;
     e.preventDefault();
     const device = project.devices.find((d) => d.id === id);
-    if (!device) return;
+    const svg = getSvg();
+    if (!device || !svg) return;
     dispatch({ type: "SELECT", id });
-    setDrag({ type: "move", id, widthModules: device.widthModules });
-    setGhost(computeGhost(e, device.widthModules, id));
+    // Clicking the outer edge of a wide device must only select it, not move it.
+    const center = layout.moduleX(device.startModule) + device.widthModules * MODULE_MM / 2;
+    const offset = pointerToMm(e, svg, scale).x - center;
+    setDrag({ type: "move", id, widthModules: device.widthModules, offset });
   };
 
   const onBackgroundPointerDown = (e: ReactPointerEvent) => {
@@ -137,7 +139,7 @@ export function Board({
       setDrag({ type: "pan", lastX: e.clientX, lastY: e.clientY });
       return;
     }
-    setGhost(computeGhost(e, drag.widthModules, drag.type === "move" ? drag.id : undefined));
+    setGhost(computeGhost(e, drag));
   };
 
   const onPointerUp = (e: ReactPointerEvent) => {
@@ -147,19 +149,23 @@ export function Board({
       return;
     }
 
-    const g = computeGhost(e, drag.widthModules, drag.type === "move" ? drag.id : undefined);
+    const g = computeGhost(e, drag);
     if (g?.ok) {
       if (drag.type === "move") {
-        dispatch({
-          type: "MOVE_DEVICE",
-          id: drag.id,
-          row: g.row,
-          startModule: g.startModule,
-        });
+        const device = project.devices.find(d => d.id === drag.id);
+        if (device && (device.row !== g.row || device.startModule !== g.startModule)) {
+          dispatch({
+            type: "MOVE_DEVICE",
+            id: drag.id,
+            row: g.row,
+            startModule: g.startModule,
+          });
+        }
       } else {
         dispatch({
           type: "ADD_DEVICE",
-          kind: drag.kind,
+          kind: drag.device.kind,
+          modelId: drag.device.modelId,
           row: g.row,
           startModule: g.startModule,
         });
@@ -186,6 +192,7 @@ export function Board({
       ref={wrapRef}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerUp}
+      onPointerLeave={() => setGhost(null)}
       onWheel={onWheel}
       onContextMenu={(e) => e.preventDefault()}
     >
@@ -201,6 +208,7 @@ export function Board({
           theme={DARK_THEME}
           selectedId={history.selectedId}
           ghost={ghost}
+          pending={pending}
           interactive
           onDevicePointerDown={onDevicePointerDown}
           onBackgroundPointerDown={onBackgroundPointerDown}

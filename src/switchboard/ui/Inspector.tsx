@@ -9,13 +9,13 @@ import {
   SPD_CLASSES,
   SWITCH_CURRENTS,
   canEditWidth,
-  deviceParamSummary,
   kindMeta,
   polesOptions,
   widthRange,
 } from "../model/catalog";
 import type { ProjectAction } from "../model/reducer";
-import { placeWithNewWidth } from "../model/rules";
+import { findFirstFreeSlot, placeWithNewWidth } from "../model/rules";
+import { ModelPicker } from "./ModelPicker";
 import type {
   BoardProject,
   Curve,
@@ -28,11 +28,34 @@ import type {
 interface InspectorProps {
   project: BoardProject;
   selectedId: string | null;
+  pending: DeviceItem | null;
+  onPendingModel: (modelId?: string) => void;
+  onCancelPending: () => void;
   dispatch: (action: ProjectAction) => void;
 }
 
-export function Inspector({ project, selectedId, dispatch }: InspectorProps) {
+export function Inspector({ project, selectedId, pending, onPendingModel, onCancelPending, dispatch }: InspectorProps) {
   const device = project.devices.find((d) => d.id === selectedId) ?? null;
+
+  if (pending) {
+    return (
+      <aside className="sb-inspector">
+        <h2>{kindMeta(pending.kind).label}</h2>
+        <ModelPicker
+          key={`pending-${pending.kind}-${pending.modelId}`}
+          device={pending}
+          canFit={width => !!findFirstFreeSlot(project, width)}
+          onChange={onPendingModel}
+        />
+        <p className="sb-inspector-summary">
+          {findFirstFreeSlot(project, pending.widthModules)
+            ? "Kliknij na szynie, aby wstawić aparat."
+            : "Brak wolnego miejsca na szynie."}
+        </p>
+        <button type="button" onClick={onCancelPending}>Anuluj</button>
+      </aside>
+    );
+  }
 
   if (!device) {
     return (
@@ -47,25 +70,18 @@ export function Inspector({ project, selectedId, dispatch }: InspectorProps) {
   const patch = (p: Partial<DeviceItem>) =>
     dispatch({ type: "UPDATE_DEVICE", id: device.id, patch: p });
 
-  const polesList = polesOptions(device.kind);
-  const wr = widthRange(device.kind);
-
-  const widthChoices = Array.from(
-    { length: wr.max - wr.min + 1 },
-    (_, i) => wr.min + i,
-  ).filter((w) => {
-    if (device.kind === "rcbo" && device.poles === 2) return w === 1 || w === 2;
-    if (device.kind === "rcbo" && device.poles === 4) return w === 4;
-    return true;
-  });
-
   const canWidth = (w: number) =>
     !!placeWithNewWidth(project, device, w) || w === device.widthModules;
 
   return (
     <aside className="sb-inspector">
       <h2>{meta.label}</h2>
-      <p className="sb-inspector-summary">{deviceParamSummary(device)}</p>
+      <ModelPicker
+        key={`${device.id}-${device.modelId}`}
+        device={device}
+        canFit={canWidth}
+        onChange={modelId => patch({ modelId })}
+      />
 
       <label className="sb-insp-field">
         Opis obwodu
@@ -86,6 +102,55 @@ export function Inspector({ project, selectedId, dispatch }: InspectorProps) {
         />
       </label>
 
+      {device.modelId ? (
+        <button type="button" onClick={() => patch({ modelId: undefined })}>
+          Odłącz model i edytuj parametry
+        </button>
+      ) : (
+        <ManualParameters device={device} project={project} patch={patch} canWidth={canWidth} />
+      )}
+
+      <div className="sb-insp-actions">
+        <button
+          type="button"
+          onClick={() => dispatch({ type: "DUPLICATE_DEVICE", id: device.id })}
+          title="Ctrl+D"
+        >
+          Duplikuj
+        </button>
+        <button
+          type="button"
+          className="danger"
+          onClick={() => dispatch({ type: "DELETE_DEVICE", id: device.id })}
+          title="Delete"
+        >
+          Usuń
+        </button>
+      </div>
+    </aside>
+  );
+}
+
+function ManualParameters({ device, project, patch, canWidth }: {
+  device: DeviceItem;
+  project: BoardProject;
+  patch: (p: Partial<DeviceItem>) => void;
+  canWidth: (w: number) => boolean;
+}) {
+  const polesList = polesOptions(device.kind);
+  const wr = widthRange(device.kind);
+
+  const widthChoices = Array.from(
+    { length: wr.max - wr.min + 1 },
+    (_, i) => wr.min + i,
+  ).filter((w) => {
+    if (device.kind === "rcbo" && device.poles === 2) return w === 1 || w === 2;
+    if (device.kind === "rcbo" && device.poles === 4) return w === 4;
+    return true;
+  });
+
+  return (
+    <>
       {polesList.length > 0 ? (
         <label className="sb-insp-field">
           Bieguny
@@ -254,24 +319,7 @@ export function Inspector({ project, selectedId, dispatch }: InspectorProps) {
         </label>
       ) : null}
 
-      <div className="sb-insp-actions">
-        <button
-          type="button"
-          onClick={() => dispatch({ type: "DUPLICATE_DEVICE", id: device.id })}
-          title="Ctrl+D"
-        >
-          Duplikuj
-        </button>
-        <button
-          type="button"
-          className="danger"
-          onClick={() => dispatch({ type: "DELETE_DEVICE", id: device.id })}
-          title="Delete"
-        >
-          Usuń
-        </button>
-      </div>
-    </aside>
+    </>
   );
 }
 

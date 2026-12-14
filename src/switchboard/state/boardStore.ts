@@ -7,7 +7,7 @@ export type BoardUiState = {
   history: HistoryState;
   scale: number;
   pan: { x: number; y: number };
-  pendingKind: DeviceKind | null;
+  pending: { kind: DeviceKind; modelId?: string } | null;
   exportTheme: ExportTheme;
   filePath: string | null;
   dirty: boolean;
@@ -21,7 +21,7 @@ let state: BoardUiState = {
   history: createInitialState(bootProject()),
   scale: 1,
   pan: { x: 40, y: 40 },
-  pendingKind: null,
+  pending: null,
   exportTheme: "print",
   filePath: null,
   dirty: false,
@@ -89,8 +89,8 @@ export function setBoardPan(pan: { x: number; y: number }) {
   setState({ pan });
 }
 
-export function setPendingKind(kind: DeviceKind | null) {
-  setState({ pendingKind: kind });
+export function setPending(pending: BoardUiState["pending"]) {
+  setState({ pending });
 }
 
 export function setExportTheme(exportTheme: ExportTheme) {
@@ -110,7 +110,7 @@ export function loadBoardProject(project: BoardProject, filePath: string | null)
   persistAutosave(project);
   setState({
     history,
-    pendingKind: null,
+    pending: null,
     filePath,
     dirty: false,
     editRevision: 0,
@@ -123,7 +123,7 @@ export function newBoardProject() {
   persistAutosave(history.present);
   setState({
     history,
-    pendingKind: null,
+    pending: null,
     filePath: null,
     dirty: false,
     editRevision: 0,
@@ -136,7 +136,7 @@ export function resetBoardForTests() {
     history: createInitialState(),
     scale: 1,
     pan: { x: 40, y: 40 },
-    pendingKind: null,
+    pending: null,
     exportTheme: "print",
     filePath: null,
     dirty: false,
