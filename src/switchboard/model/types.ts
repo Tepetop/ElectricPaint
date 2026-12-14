@@ -21,6 +21,7 @@ export type ExportTheme = 'print' | 'dark';
 export interface DeviceItem {
   id: string;
   kind: DeviceKind;
+  modelId?: string;
   row: number;
   startModule: number;
   widthModules: number;

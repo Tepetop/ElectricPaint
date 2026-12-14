@@ -1,4 +1,5 @@
 import { createDevice, newId, widthFromPoles } from './catalog';
+import { checkModel, findModel } from './models';
 import {
   canPlace,
   devicesOutOfBounds,
@@ -10,7 +11,6 @@ import type {
   DeviceItem,
   DeviceKind,
   HistoryState,
-  PoleCount,
   SupplySystem,
 } from './types';
 import { HISTORY_LIMIT, MAX_MODULES, MAX_ROWS, MIN_MODULES, MIN_ROWS } from './types';
@@ -21,7 +21,7 @@ export type ProjectAction =
   | { type: 'SET_SUPPLY'; supply: SupplySystem }
   | { type: 'SET_SHOW_LEGEND'; show: boolean }
   | { type: 'REQUEST_RESIZE'; rows: number; modulesPerRow: number; confirmDrop?: boolean }
-  | { type: 'ADD_DEVICE'; kind: DeviceKind; row: number; startModule: number }
+  | { type: 'ADD_DEVICE'; kind: DeviceKind; row: number; startModule: number; modelId?: string }
   | { type: 'MOVE_DEVICE'; id: string; row: number; startModule: number }
   | { type: 'UPDATE_DEVICE'; id: string; patch: Partial<DeviceItem> }
   | { type: 'DELETE_DEVICE'; id: string }
@@ -149,6 +149,7 @@ export function reduceHistory(state: HistoryState, action: ProjectAction): Reduc
         action.row,
         action.startModule,
         newId(),
+        action.modelId,
       );
       if (!canPlace(state.present, device)) return { state };
       const next: BoardProject = {
@@ -176,19 +177,14 @@ export function reduceHistory(state: HistoryState, action: ProjectAction): Reduc
       const device = state.present.devices.find((d) => d.id === action.id);
       if (!device) return { state };
 
-      let patched: DeviceItem = { ...device, ...action.patch, id: device.id, kind: device.kind };
-
-      if (action.patch.poles !== undefined && action.patch.poles !== device.poles) {
-        const poles = action.patch.poles as PoleCount;
-        const newWidth = widthFromPoles(device.kind, poles, device.widthModules);
-        const placed = placeWithNewWidth(state.present, { ...patched, poles }, newWidth);
-        if (!placed) return { state };
-        patched = { ...placed, poles };
-      } else if (
-        action.patch.widthModules !== undefined &&
-        action.patch.widthModules !== device.widthModules
-      ) {
-        const placed = placeWithNewWidth(state.present, patched, action.patch.widthModules);
+      const model = findModel(action.patch.modelId);
+      if (action.patch.modelId && model?.specs.kind !== device.kind) return { state };
+      let patched = { ...device, ...action.patch, ...model?.specs, id: device.id, kind: device.kind };
+      if (!model && patched.poles && patched.poles !== device.poles) {
+        patched.widthModules = widthFromPoles(device.kind, patched.poles, device.widthModules);
+      }
+      if (patched.widthModules !== device.widthModules) {
+        const placed = placeWithNewWidth(state.present, patched, patched.widthModules);
         if (!placed) return { state };
         patched = placed;
       } else if (!canPlace(state.present, patched, device.id)) {
@@ -197,7 +193,7 @@ export function reduceHistory(state: HistoryState, action: ProjectAction): Reduc
 
       const next: BoardProject = {
         ...state.present,
-        devices: state.present.devices.map((d) => (d.id === action.id ? patched : d)),
+        devices: state.present.devices.map((d) => (d.id === action.id ? checkModel(patched) : d)),
       };
       return { state: pushHistory(state, next) };
     }

@@ -1,3 +1,4 @@
+import { findModel } from './models';
 import type {
   BoardProject,
   Curve,
@@ -88,6 +89,7 @@ export function createDevice(
   row: number,
   startModule: number,
   id: string,
+  modelId?: string,
 ): DeviceItem {
   const poles = defaultPoles(kind, supply);
   const widthModules = defaultWidth(kind, supply, poles);
@@ -99,6 +101,9 @@ export function createDevice(
     widthModules,
     label: '',
   };
+
+  const model = findModel(modelId);
+  if (model?.specs.kind === kind) return { ...base, ...model.specs };
 
   switch (kind) {
     case 'mcb':
@@ -122,7 +127,7 @@ export function createDevice(
   }
 }
 
-export function deviceParamSummary(d: DeviceItem): string {
+export function deviceParamSummary(d: Omit<DeviceItem, 'id' | 'row' | 'startModule' | 'label'>): string {
   const meta = kindMeta(d.kind);
   switch (d.kind) {
     case 'mcb':
@@ -130,7 +135,7 @@ export function deviceParamSummary(d: DeviceItem): string {
     case 'rcd':
       return `${meta.shortLabel} ${d.poles ?? ''}P ${d.currentA ?? ''}A ${d.sensitivityMa ?? ''}mA typ ${d.rcdType ?? ''}`.trim();
     case 'rcbo':
-      return `${meta.shortLabel} ${d.curve ?? ''}${d.currentA ?? ''} ${d.poles ?? ''}P ${d.sensitivityMa ?? ''}mA`.trim();
+      return `${meta.shortLabel} ${d.curve ?? ''}${d.currentA ?? ''} ${d.poles ?? ''}P ${d.sensitivityMa ?? ''}mA typ ${d.rcdType ?? ''}`.trim();
     case 'switch':
       return `${meta.shortLabel} ${d.poles ?? ''}P ${d.currentA ?? ''}A`.trim();
     case 'phase_light':
