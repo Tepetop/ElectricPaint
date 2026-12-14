@@ -10,9 +10,6 @@ export interface BoardTheme {
   labelStripBg: string;
   labelStripStroke: string;
   labelText: string;
-  deviceBody: string;
-  deviceStroke: string;
-  deviceText: string;
   legendText: string;
   legendLine: string;
   selection: string;
@@ -31,9 +28,6 @@ export const DARK_THEME: BoardTheme = {
   labelStripBg: '#243044',
   labelStripStroke: '#475569',
   labelText: '#e2e8f0',
-  deviceBody: '#f8fafc',
-  deviceStroke: '#334155',
-  deviceText: '#0f172a',
   legendText: '#cbd5e1',
   legendLine: '#334155',
   selection: '#38bdf8',
@@ -52,9 +46,6 @@ export const PRINT_THEME: BoardTheme = {
   labelStripBg: '#f3f4f6',
   labelStripStroke: '#9ca3af',
   labelText: '#111827',
-  deviceBody: '#ffffff',
-  deviceStroke: '#111827',
-  deviceText: '#111827',
   legendText: '#111827',
   legendLine: '#d1d5db',
   selection: '#2563eb',

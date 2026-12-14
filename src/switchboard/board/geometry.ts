@@ -36,7 +36,7 @@ export function computeLayout(project: BoardProject): BoardLayout {
   const legendRows = project.showLegend ? Math.max(1, circuitCount) : 0;
   const legendBlock =
     project.showLegend
-      ? LEGEND_GAP_MM + LEGEND_HEADER_MM + legendRows * LEGEND_ROW_MM
+      ? LEGEND_GAP_MM + LEGEND_HEADER_MM + (legendRows + 1) * LEGEND_ROW_MM
       : 0;
 
   const railY = (row: number) =>
@@ -87,12 +87,13 @@ export function hitTestSlot(
   yMm: number,
   widthModules: number,
 ): { row: number; startModule: number } | null {
+  const localX = xMm - ENCLOSURE_PAD_MM;
+  if (localX < 0 || localX > project.modulesPerRow * MODULE_MM) return null;
   for (let row = 0; row < project.rows; row++) {
     const top = layout.labelY(row);
     const bottom = layout.deviceY(row) + DEVICE_HEIGHT_MM + ROW_GAP_MM / 2;
     if (yMm < top || yMm > bottom) continue;
 
-    const localX = xMm - ENCLOSURE_PAD_MM;
     // snap so pointer is near center of device
     const centerModule = localX / MODULE_MM;
     let start = Math.round(centerModule - widthModules / 2);

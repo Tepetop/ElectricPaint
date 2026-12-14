@@ -222,6 +222,56 @@ test("moduł projektowania rozdzielnicy i powrót do rzutów", async ({ page }) 
   expect(await page.evaluate(() => window.__sb!.getState().history.present.devices[0]!.label)).toBe("Gniazda kuchnia");
 });
 
+test("wybór modelu RCD przed wstawieniem i po nim, zapis oraz eksport", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Nowy projekt" }).click();
+  await page.getByRole("button", { name: "Projektowanie rozdzielnicy" }).click();
+  const workspace = page.getByTestId("switchboard-workspace");
+  const board = workspace.locator(".board-svg");
+  const manufacturer = workspace.getByRole("combobox", { name: "Producent" });
+  const model = workspace.getByRole("combobox", { name: "Model" });
+  const rcd = workspace.getByRole("button", { name: /RCD/ });
+  await rcd.click();
+  await manufacturer.selectOption("Hager");
+  await model.selectOption("CDA440J");
+  await board.hover({ position: { x: 115, y: 145 } });
+  await expect(board.locator('[data-model="CDA440J"]')).toBeVisible();
+  await board.hover({ position: { x: 5, y: 145 } });
+  await expect(board.locator('[data-model="CDA440J"]')).toHaveCount(0);
+  await board.click({ position: { x: 115, y: 145 } });
+  await expect(board.locator('[data-model="CDA440J"]')).toBeVisible();
+  await expect(rcd).toHaveAttribute("aria-pressed", "false");
+  await expect(manufacturer).toHaveValue("Hager");
+  await expect(model).toHaveValue("CDA440J");
+  await board.click({ position: { x: 185, y: 145 } });
+  expect(await page.evaluate(() => window.__sb!.getState().history.present.devices[0].startModule)).toBe(0);
+  await workspace.getByRole("textbox", { name: "Opis obwodu" }).fill("Piętro");
+  await manufacturer.selectOption("Schneider Electric");
+  await model.selectOption("A9Z21263");
+  await expect(board.locator('[data-model="A9Z21263"]')).toBeVisible();
+  await expect(board).toContainText("Schneider Electric A9Z21263 · RCD 2P 63A 30mA typ A");
+
+  async function download(name: string) {
+    const file = page.waitForEvent("download");
+    await workspace.getByRole("button", { name, exact: true }).click();
+    return (await file).path();
+  }
+  const json = await download("Zapisz");
+  await workspace.getByRole("button", { name: "Usuń" }).click();
+  await workspace.getByTestId("open-board-json").setInputFiles(json);
+  await expect(board.locator('[data-model="A9Z21263"]')).toBeVisible();
+  const lastLine = board.locator("text").last();
+  expect(await lastLine.evaluate(el =>
+    el.getBoundingClientRect().bottom < el.closest("svg")!.getBoundingClientRect().bottom
+  )).toBe(true);
+  const svg = await readFile(await download("SVG"), "utf8");
+  expect(svg).toContain('data-model="A9Z21263"');
+  expect(svg).toContain("Piętro");
+  expect(svg).not.toContain("CDA440J");
+  const png = await readFile(await download("PNG"));
+  expect(png.subarray(1, 4).toString()).toBe("PNG");
+});
+
 test("Esc czyści zaznaczenie", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Nowy projekt" }).click();

@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isTauri } from "../services/desktop";
 import { Board } from "./board/Board";
+import { createDevice } from "./model/catalog";
 import type { ResizeBlock } from "./model/reducer";
 import {
   createNewBoardProject,
@@ -15,7 +16,7 @@ import {
   setBoardPan,
   setBoardScale,
   setExportTheme,
-  setPendingKind,
+  setPending,
   useBoard,
 } from "./state/boardStore";
 import { Inspector } from "./ui/Inspector";
@@ -31,7 +32,10 @@ export function SwitchboardWorkspace({ active }: Props) {
   const history = useBoard((s) => s.history);
   const scale = useBoard((s) => s.scale);
   const pan = useBoard((s) => s.pan);
-  const pendingKind = useBoard((s) => s.pendingKind);
+  const pending = useBoard((s) => s.pending);
+  const preview = useMemo(() => pending
+    ? createDevice(pending.kind, history.present.supply, 0, 0, "__preview", pending.modelId)
+    : null, [pending, history.present.supply]);
   const exportTheme = useBoard((s) => s.exportTheme);
   const dirty = useBoard((s) => s.dirty);
   const filePath = useBoard((s) => s.filePath);
@@ -129,7 +133,7 @@ export function SwitchboardWorkspace({ active }: Props) {
       return;
     }
     createNewBoardProject();
-    setPendingKind(null);
+    setPending(null);
   };
 
   return (
@@ -172,11 +176,8 @@ export function SwitchboardWorkspace({ active }: Props) {
 
       <div className="sb-workspace-body">
         <Palette
-          activeKind={pendingKind}
-          onPick={(kind) => {
-            setPendingKind(null);
-            window.setTimeout(() => setPendingKind(kind), 0);
-          }}
+          activeKind={pending?.kind ?? null}
+          onPick={(kind) => setPending({ kind })}
         />
         <Board
           history={history}
@@ -185,12 +186,15 @@ export function SwitchboardWorkspace({ active }: Props) {
           onScaleChange={setBoardScale}
           pan={pan}
           onPanChange={setBoardPan}
-          pendingKind={pendingKind}
-          onCancelPending={() => setPendingKind(null)}
+          pending={preview}
+          onCancelPending={() => setPending(null)}
         />
         <Inspector
           project={history.present}
           selectedId={history.selectedId}
+          pending={preview}
+          onPendingModel={(modelId) => pending && setPending({ kind: pending.kind, modelId })}
+          onCancelPending={() => setPending(null)}
           dispatch={dispatchBoard}
         />
       </div>

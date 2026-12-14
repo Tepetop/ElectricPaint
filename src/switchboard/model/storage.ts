@@ -1,4 +1,5 @@
 import { KIND_META } from './catalog';
+import { checkModel } from './models';
 import { canPlace, overlaps } from './rules';
 import type { BoardProject, DeviceItem, DeviceKind, SupplySystem } from './types';
 import {
@@ -36,7 +37,7 @@ function validateDevice(raw: unknown, index: number): DeviceItem {
   }
   if (typeof raw.label !== 'string') throw new Error(`Aparat ${raw.id}: label musi być stringiem`);
 
-  return raw as unknown as DeviceItem;
+  return checkModel(raw as unknown as DeviceItem);
 }
 
 export function validateProject(raw: unknown): BoardProject {
