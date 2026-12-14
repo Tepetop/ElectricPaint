@@ -66,7 +66,8 @@ function Terminals({ device: d, paint, brand }: FrontProps) {
           {Array.from({ length: count }, (_, i) => {
             const x = (i + .5) * pitch + (bottom && compact ? w - MODULE_MM : 0);
             const neutral = residual && i === (se ? 0 : count - 1);
-            const mark = neutral ? 'N' : i * 2 + (bottom ? 2 : 1);
+            const phaseIndex = residual && se ? i - 1 : i;
+            const mark = neutral ? 'N' : phaseIndex * 2 + (bottom ? 2 : 1);
             if (d.kind === 'spd' && ((se && bottom && i > 0) || (!bottom && d.modelId === 'SPN415' && i < 2))) return null;
             return (
               <g key={i} transform={`translate(${x} ${bottom ? 10.7 : 8.3})`}>
@@ -93,16 +94,17 @@ function Imprint({ brand, width, label }: { brand: Brand; width: number; label: 
     const left = width >= 50;
     return (
       <g fill={blue}>
-        <rect x={left ? 16 : 1.1} y={21.6} width={width - 17} height={1.7} rx={.35} />
-        <text x={left ? 1.3 : width - 15} y={23.7} fontSize={5.15} fontWeight={700} letterSpacing={-.23}>hager</text>
+        <rect x={left ? 15 : 1.1} y={21.6} width={width - 16.1} height={1.7} rx={.35} />
+        <text x={left ? 1.3 : width - 13.9} y={23.7} fontSize={4.8} fontWeight={700}
+          textLength={12.6} lengthAdjust="spacingAndGlyphs">hager</text>
       </g>
     );
   }
   if (brand === 'Schneider Electric') {
     return (
       <g fill={green} fontWeight={700}>
-        <text x={1.1} y={23.1} fontSize={3.24} letterSpacing={-.15}>Schneider</text>
-        <text x={6.5} y={25.25} fontSize={2.25}>Electric</text>
+        <text x={1.1} y={23.1} fontSize={3.1} textLength={14.7} lengthAdjust="spacingAndGlyphs">Schneider</text>
+        <text x={6.5} y={25.25} fontSize={2.2} textLength={9.3} lengthAdjust="spacingAndGlyphs">Electric</text>
         {width > 20 && <rect x={17.3} y={21} width={width - 19} height={1.65} rx={.3} />}
       </g>
     );
@@ -175,17 +177,17 @@ function Breaker({ device: d, brand, series, paint }: FrontProps) {
       {!residual && Array.from({ length: count - 1 }, (_, i) => (
         <path key={i} d={`M${(i + 1) * MODULE_MM} 19V66`} stroke="#b4b8b9" strokeWidth={.35} />
       ))}
-      <g transform={testLeft && w < 50 ? 'translate(17.5 0)' : undefined}>
-        <Imprint brand={brand} width={testLeft && w < 50 ? MODULE_MM : w} label={kindMeta(d.kind).shortLabel} />
+      <g transform={testLeft ? 'translate(17.5 0)' : undefined}>
+        <Imprint brand={brand} width={testLeft ? w - MODULE_MM : w} label={kindMeta(d.kind).shortLabel} />
       </g>
       <text x={mainX} y={hager ? 27.3 : 29.1} fontSize={2.7} fontWeight={600}>
         {hager ? d.modelId : series || `${d.poles}P`}
       </text>
       <text x={mainX} y={hager ? 32.7 : 35.2} fontSize={4.85} fontWeight={700}>{rating}</text>
-      {!hager && <text x={mainX} y={38.4} fontSize={2.44}>{d.modelId || (compact ? `${d.sensitivityMa}mA` : '')}</text>}
+      {!hager && <text x={mainX} y={38.4} fontSize={2.44}>{d.modelId || (compact ? `${d.sensitivityMa}mA ${d.rcdType}` : '')}</text>}
       {residual && !compact && (
         <>
-          <text x={hager ? 17 : testLeft ? 2.1 : 18.2} y={hager ? 27 : 37.9} fontWeight={600} fontSize={2.9}>
+          <text x={hager ? 17 : testLeft ? 2.1 : 18.2} y={hager ? 27 : 37.9} fontWeight={600} fontSize={2.7}>
             {d.sensitivityMa}mA {d.rcdType}
           </text>
           <g transform={`translate(${hager && w >= 50 ? 21 : testX} ${hager ? 28.2 : 27})`}>
@@ -207,19 +209,38 @@ function Breaker({ device: d, brand, series, paint }: FrontProps) {
       )}
       <Toggle width={count * MODULE_MM} count={count} paint={paint} brand={brand} isolator={d.kind === 'switch'} />
       {compact && (
-        <g transform="translate(12 26)">
-          <circle r={3.2} fill="#f7b63a" stroke="#636466" strokeWidth={.32} />
+        <g transform="translate(13.4 29.6)">
+          <circle r={2.75} fill="#f7b63a" stroke="#636466" strokeWidth={.32} />
           <text y={1.4} textAnchor="middle" fontSize={4}>T</text>
         </g>
       )}
-      {residual && !compact && (
+      {d.kind === 'rcbo' && !compact && !hager ? (
+        <g transform="translate(17.5 0)">
+          <Toggle width={MODULE_MM} count={1} paint={paint} brand={brand} isolator />
+          <rect x={-2} y={60} width={6} height={2.2} fill="#383c44" />
+        </g>
+      ) : residual && !compact && (
         <g transform={`translate(18.8 ${hager ? 37 : 46})`}>
           <rect width={11.8} height={3} rx={.35} fill="#51565b" />
           <rect x={.6} y={.52} width={10.6} height={2} rx={.2} fill="#259463" />
           <rect y={4.5} width={8} height={4.2} rx={.45} fill="none" stroke={ink} strokeWidth={.3} />
           <path d="M.6 6.6q1.7-3.2 3.4 0t3.4 0" fill="none" stroke={ink} strokeWidth={.42} />
           <text x={9.2} y={8.1} fontSize={3.45} fontWeight={700}>{d.rcdType}</text>
-          <text y={12.7} fontSize={2.8}>{d.poles}P</text>
+          <text y={14} fontSize={2.8}>{d.poles}P</text>
+        </g>
+      )}
+      {residual && w >= 4 * MODULE_MM && (
+        <g transform={`translate(38 ${hager ? 36 : 46})`} stroke="#525a60" strokeWidth={.36} fill="none">
+          {[0, 6, 12, 18].map(x => (
+            <g key={x} transform={`translate(${x} 0)`}>
+              <path d="M0 0V3 M-2 3.5L0 8V15" />
+              <circle cy={3} r={.55} />
+              <circle cy={8} r={.55} />
+            </g>
+          ))}
+          <path d="M-3 5.6H20" strokeDasharray="1 .6" />
+          <rect x={-2.4} y={10.2} width={22.8} height={2.6} rx={1.3} />
+          <path d="M20.4 11.5H23V9H28V14H23V11.5" />
         </g>
       )}
     </>
