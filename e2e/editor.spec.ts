@@ -230,11 +230,21 @@ test("wybór modelu RCD przed wstawieniem i po nim, zapis oraz eksport", async (
   const board = workspace.locator(".board-svg");
   const manufacturer = workspace.getByRole("combobox", { name: "Producent" });
   const model = workspace.getByRole("combobox", { name: "Model" });
-  await workspace.getByRole("button", { name: /RCD/ }).click();
+  const rcd = workspace.getByRole("button", { name: /RCD/ });
+  await rcd.click();
   await manufacturer.selectOption("Hager");
   await model.selectOption("CDA440J");
+  await board.hover({ position: { x: 115, y: 145 } });
+  await expect(board.locator('[data-model="CDA440J"]')).toBeVisible();
+  await board.hover({ position: { x: 5, y: 145 } });
+  await expect(board.locator('[data-model="CDA440J"]')).toHaveCount(0);
   await board.click({ position: { x: 115, y: 145 } });
   await expect(board.locator('[data-model="CDA440J"]')).toBeVisible();
+  await expect(rcd).toHaveAttribute("aria-pressed", "false");
+  await expect(manufacturer).toHaveValue("Hager");
+  await expect(model).toHaveValue("CDA440J");
+  await board.click({ position: { x: 185, y: 145 } });
+  expect(await page.evaluate(() => window.__sb!.getState().history.present.devices[0].startModule)).toBe(0);
   await workspace.getByRole("textbox", { name: "Opis obwodu" }).fill("Piętro");
   await manufacturer.selectOption("Schneider Electric");
   await model.selectOption("A9Z21263");
@@ -250,6 +260,10 @@ test("wybór modelu RCD przed wstawieniem i po nim, zapis oraz eksport", async (
   await workspace.getByRole("button", { name: "Usuń" }).click();
   await workspace.getByTestId("open-board-json").setInputFiles(json);
   await expect(board.locator('[data-model="A9Z21263"]')).toBeVisible();
+  const lastLine = board.locator("text").last();
+  expect(await lastLine.evaluate(el =>
+    el.getBoundingClientRect().bottom < el.closest("svg")!.getBoundingClientRect().bottom
+  )).toBe(true);
   const svg = await readFile(await download("SVG"), "utf8");
   expect(svg).toContain('data-model="A9Z21263"');
   expect(svg).toContain("Piętro");
