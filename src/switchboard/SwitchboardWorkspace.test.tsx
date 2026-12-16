@@ -10,6 +10,13 @@ describe("SwitchboardWorkspace", () => {
     resetBoardForTests();
   });
 
+  it("pokazuje producenta od razu po otwarciu rozdzielnicy", () => {
+    render(<SwitchboardWorkspace active />);
+    expect(screen.getByRole("combobox", { name: "Producent" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Hager" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Schneider Electric" })).toBeInTheDocument();
+  });
+
   it("pokazuje katalog i pozwala edytować opis zaznaczonego aparatu", async () => {
     const user = userEvent.setup();
     dispatchBoard({ type: "ADD_DEVICE", kind: "mcb", row: 0, startModule: 0 });
