@@ -22,7 +22,7 @@
     "@tauri-apps/plugin-fs": "^2",
     "@tauri-apps/plugin-opener": "^2",
     "dxf-parser": "^1.1.2",
-    "jspdf": "^3.0.1",
+    "jspdf": "^4.2.1",
     "jszip": "^3.10.1",
     "konva": "^9.3.22",
     "pdfjs-dist": "^5.4.149",
@@ -43,6 +43,6 @@
     "jsdom": "^26.1.0",
     "typescript": "~6.0.3",
     "vite": "^8.0.16",
-    "vitest": "^3.2.4"
+    "vitest": "^5.1.2"
   }
 }
