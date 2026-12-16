@@ -15,7 +15,7 @@ Z ekranu startowego można wejść w **Projektowanie rozdzielnicy** jednym przyc
 
 ### Aparaty w rozdzielnicy
 
-Wybierz rodzaj aparatu w **Katalogu**, a potem **Producent** i **Model** w panelu właściwości. Kliknij na szynie, żeby wstawić aparat. Tak samo możesz zmienić model już wstawionego elementu. Katalog offline obejmuje wybrane modele Hager i Schneider Electric dla MCB, RCD, RCBO, rozłączników, kontrolek, ograniczników przepięć i bloków rozdzielczych.
+W module **Projektowanie rozdzielnicy** lista **Producent** i **Model** jest od razu na górze katalogu. Po zaznaczeniu aparatu na szynie ta sama zmiana jest w panelu po prawej. Katalog offline obejmuje wybrane modele Hager i Schneider Electric dla MCB, RCD, RCBO, rozłączników, kontrolek, ograniczników przepięć i bloków rozdzielczych.
 
 Model ustawia parametry i szerokość. Jeśli potrzebujesz innych wartości, wybierz **Odłącz model i edytuj parametry**. Urządzenia bez producenta, również ze starszych projektów, pozostają edytowalne. Rysunki 2D w edytorze i eksporcie SVG/PNG są poglądowe, nie zastępują dokumentacji producenta.
 

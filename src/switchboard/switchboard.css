@@ -161,6 +161,17 @@
   flex-shrink: 0;
 }
 
+.sb-palette .sb-model-preview {
+  gap: 0.45rem;
+  margin: 0 0 0.75rem;
+  padding: 0.45rem;
+}
+
+.sb-palette .sb-model-preview svg {
+  width: 2.4rem;
+  height: 5rem;
+}
+
 .sb-model-preview div {
   display: grid;
   gap: 0.35rem;

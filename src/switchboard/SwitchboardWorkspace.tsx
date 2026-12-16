@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isTauri } from "../services/desktop";
 import { Board } from "./board/Board";
 import { createDevice } from "./model/catalog";
+import { findFirstFreeSlot } from "./model/rules";
 import type { ResizeBlock } from "./model/reducer";
 import {
   createNewBoardProject,
@@ -177,7 +178,12 @@ export function SwitchboardWorkspace({ active }: Props) {
       <div className="sb-workspace-body">
         <Palette
           activeKind={pending?.kind ?? null}
+          modelId={pending?.modelId}
+          supply={history.present.supply}
+          showModel={!history.selectedId || pending !== null}
+          canFit={(width) => !!findFirstFreeSlot(history.present, width)}
           onPick={(kind) => setPending({ kind })}
+          onModel={(kind, modelId) => setPending({ kind, modelId })}
         />
         <Board
           history={history}
@@ -193,7 +199,6 @@ export function SwitchboardWorkspace({ active }: Props) {
           project={history.present}
           selectedId={history.selectedId}
           pending={preview}
-          onPendingModel={(modelId) => pending && setPending({ kind: pending.kind, modelId })}
           onCancelPending={() => setPending(null)}
           dispatch={dispatchBoard}
         />
