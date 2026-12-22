@@ -162,22 +162,34 @@ test("eksport PDF zachowuje polskie znaki i dzieli tabelę symboli na strony", a
   expect(planPdf.numPages).toBe(1);
   const planText = await (await planPdf.getPage(1)).getTextContent();
   const planPageText = planText.items.map((item) => "str" in item ? item.str : "").join(" ");
-  expect(planPageText.includes("Lista symboli") || planPageText.includes("Lista przewodów")).toBe(false);
+  expect(
+    planPageText.includes("Lista symboli") ||
+    planPageText.includes("Zestawienie symboli") ||
+    planPageText.includes("Lista przewodów"),
+  ).toBe(false);
 
   const pdf = await getDocument({ data: new Uint8Array(await readFile(await descriptionDownload.path()!)) }).promise;
-  expect(pdf.numPages).toBeGreaterThanOrEqual(3);
+  expect(pdf.numPages).toBeGreaterThanOrEqual(4);
   const firstPageText = await (await pdf.getPage(1)).getTextContent();
   expect(firstPageText.items.map((item) => "str" in item ? item.str : "").join(" ")).toContain("Lista symboli");
 
   const symbolTexts: string[] = [];
+  const countTexts: string[] = [];
   const cableTexts: string[] = [];
   for (let number = 1; number <= pdf.numPages; number++) {
     const text = await (await pdf.getPage(number)).getTextContent();
     const pageText = text.items.map((item) => "str" in item ? item.str : "").join(" ");
-    expect(pageText.includes("Lista symboli") || pageText.includes("Lista przewodów")).toBe(true);
+    expect(
+      pageText.includes("Lista symboli") ||
+      pageText.includes("Zestawienie symboli") ||
+      pageText.includes("Lista przewodów"),
+    ).toBe(true);
     if (pageText.includes("Lista symboli")) {
       expect(pageText).toContain("Oznaczenie");
       symbolTexts.push(pageText);
+    } else if (pageText.includes("Zestawienie symboli")) {
+      expect(pageText).toContain("Ilość");
+      countTexts.push(pageText);
     } else {
       cableTexts.push(pageText);
     }
@@ -185,6 +197,8 @@ test("eksport PDF zachowuje polskie znaki i dzieli tabelę symboli na strony", a
   expect(symbolTexts.join(" ")).toContain("Łącznik jednobiegunowy");
   expect(symbolTexts.join(" ")).toContain("Żółć, łącznik i oświetlenie");
   expect(symbolTexts.at(-1)).toContain("G41");
+  expect(countTexts.join(" ")).toContain("Gniazdo wtykowe podwójne IP20");
+  expect(countTexts.join(" ")).toContain("40");
   expect(cableTexts.length).toBeGreaterThan(0);
   expect(cableTexts.join(" ")).toContain("Oświetlenie salon");
 });
@@ -314,4 +328,102 @@ test("przeciągnięcie etykiety zostawia pobliski offset", async ({ page }) => {
   expect(offset!.x).toBeGreaterThanOrEqual(4);
   expect(offset!.x).toBeLessThanOrEqual(24);
   expect(Math.abs(offset!.y)).toBeLessThanOrEqual(16);
+});
+
+async function canvasPoint(page: import("@playwright/test").Page, x: number, y: number) {
+  const canvas = await page.locator(".stage-host canvas").first().boundingBox();
+  if (!canvas) throw new Error("Brak płótna");
+  const { zoom, pan } = await page.evaluate(() => window.__ep!.getEditorState());
+  return { x: canvas.x + pan.x + x * zoom, y: canvas.y + pan.y + y * zoom };
+}
+
+test("przeciągnięcie etykiety działa przy przewodzie obok", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Nowy projekt" }).click();
+  await expect(page.locator(".stage-host canvas")).toBeVisible();
+  await page.evaluate(() => {
+    window.__ep!.setPendingSymbol("switch-single");
+    window.__ep!.placeAt({ x: 100, y: 100 });
+    window.__ep!.setTool("cable");
+    window.__ep!.placeAt({ x: 140, y: 124 });
+    window.__ep!.placeAt({ x: 360, y: 124 });
+    window.__ep!.finishCable();
+    window.__ep!.setTool("select");
+    window.__ep!.selectIds([]);
+  });
+  const start = await canvasPoint(page, 160, 120);
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 12, start.y + 6, { steps: 5 });
+  await page.mouse.up();
+  const result = await page.evaluate(() => {
+    const state = window.__ep!.getEditorState();
+    const symbol = state.project.elements.find((element) => element.type === "symbol");
+    const cable = state.project.elements.find((element) => element.type === "cable");
+    return {
+      offset: symbol?.type === "symbol" ? symbol.labelOffset ?? null : null,
+      selectedIds: state.selectedIds,
+      cableId: cable?.id ?? null,
+    };
+  });
+  expect(result.offset).not.toBeNull();
+  expect(Math.abs(result.offset!.x) + Math.abs(result.offset!.y)).toBeGreaterThan(0);
+  expect(result.selectedIds).not.toContain(result.cableId);
+});
+
+test("klik w puste pole nie przesuwa symbolu ani przewodu", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Nowy projekt" }).click();
+  await expect(page.locator(".stage-host canvas")).toBeVisible();
+  await page.evaluate(() => {
+    window.__ep!.setPendingSymbol("switch-single");
+    window.__ep!.placeAt({ x: 100, y: 100 });
+    window.__ep!.setTool("cable");
+    window.__ep!.placeAt({ x: 220, y: 220 });
+    window.__ep!.placeAt({ x: 360, y: 220 });
+    window.__ep!.finishCable();
+    window.__ep!.setTool("select");
+    window.__ep!.selectIds([]);
+  });
+  const emptyNearSymbol = await canvasPoint(page, 102, 102);
+  await page.mouse.click(emptyNearSymbol.x, emptyNearSymbol.y);
+  const emptyNearCable = await canvasPoint(page, 280, 232);
+  await page.mouse.click(emptyNearCable.x, emptyNearCable.y);
+  const state = await page.evaluate(() => {
+    const current = window.__ep!.getEditorState();
+    const symbol = current.project.elements.find((element) => element.type === "symbol");
+    const cable = current.project.elements.find((element) => element.type === "cable");
+    return {
+      symbol: symbol?.type === "symbol" ? { x: symbol.x, y: symbol.y } : null,
+      cable: cable?.type === "cable" ? cable.points : null,
+      selectedIds: current.selectedIds,
+    };
+  });
+  expect(state.symbol).toEqual({ x: 100, y: 100 });
+  expect(state.cable).toEqual([{ x: 220, y: 220 }, { x: 360, y: 220 }]);
+  expect(state.selectedIds).toEqual([]);
+});
+
+test("klik w kreskę zaznacza przewód, a dwie pokrywające się trasy pokazują listę", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Nowy projekt" }).click();
+  await expect(page.locator(".stage-host canvas")).toBeVisible();
+  await page.evaluate(() => {
+    window.__ep!.setTool("cable");
+    window.__ep!.placeAt({ x: 180, y: 180 });
+    window.__ep!.placeAt({ x: 320, y: 180 });
+    window.__ep!.finishCable();
+    window.__ep!.placeAt({ x: 180, y: 180 });
+    window.__ep!.placeAt({ x: 320, y: 180 });
+    window.__ep!.finishCable();
+    window.__ep!.setTool("select");
+    window.__ep!.selectIds([]);
+  });
+  const onCable = await canvasPoint(page, 250, 180);
+  await page.mouse.click(onCable.x, onCable.y);
+  await expect(page.getByRole("menu", { name: "Wybierz przewód" })).toBeVisible();
+  const ids = await page.evaluate(() => window.__ep!.getEditorState().project.elements.filter((element) => element.type === "cable").map((element) => element.id));
+  expect(ids).toHaveLength(2);
+  await page.getByRole("menuitem").nth(1).click();
+  expect(await page.evaluate(() => window.__ep!.getEditorState().selectedIds)).toHaveLength(1);
 });

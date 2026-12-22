@@ -181,7 +181,7 @@ export function findClosestCableSegment(
 }
 
 /** Średnica strefy kliknięcia w pikselach ekranu. Grubsza kreska i tak łapie klik na całej swojej szerokości. */
-export const CABLE_HIT_SCREEN_PX = 10;
+export const CABLE_HIT_SCREEN_PX = 4;
 /** Różnica odległości (piksele ekranu), poniżej której kilka przewodów trzeba wskazać z listy. */
 export const CABLE_AMBIGUOUS_SCREEN_PX = 2;
 /** PPM zbiera sąsiednie przewody w tej średnicy, nawet gdy klik jednoznacznie trafia w jeden z nich. */

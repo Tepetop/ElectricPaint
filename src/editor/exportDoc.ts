@@ -5,7 +5,7 @@ import type { OverlayElement, Project } from "../domain/types";
 import { isCable, isSymbol, isText } from "../domain/types";
 import { SYMBOL_SIZE, cableDash, polylineToFlat, symbolLabelFontSize, symbolLabelPosition } from "../domain/geometry";
 import { collectCableList } from "../domain/cableList";
-import { collectSymbolList } from "../domain/symbolList";
+import { collectSymbolCounts, collectSymbolList } from "../domain/symbolList";
 import { loadDataUrlImage, preloadSymbolImages, symbolImage } from "./images";
 import regularFontUrl from "../assets/fonts/LiberationSans-Regular.ttf?url";
 import boldFontUrl from "../assets/fonts/LiberationSans-Bold.ttf?url";
@@ -162,6 +162,7 @@ export async function exportDescriptionPdfBytes(project: Project): Promise<Uint8
   const pdf = new jsPDF({ orientation: "portrait", unit: "px", format: "a4", hotfixes: ["px_scaling"] });
   await registerPdfFonts(pdf);
   addSymbolListPages(pdf, project, false);
+  addSymbolCountPages(pdf, project, true);
   addCableListPages(pdf, project, true);
   return new Uint8Array(pdf.output("arraybuffer"));
 }
@@ -193,6 +194,18 @@ function addSymbolListPages(pdf: jsPDF, project: Project, startOnNewPage: boolea
     widths: (tableWidth) => [82, 188, 72, tableWidth - 342],
     empty: "Brak symboli na widocznych warstwach.",
     rows: rows.map((row) => [row.label || "-", row.typeName || "-", row.groups || "-", row.description || "-"]),
+    startOnNewPage,
+  });
+}
+
+function addSymbolCountPages(pdf: jsPDF, project: Project, startOnNewPage: boolean) {
+  const rows = collectSymbolCounts(project);
+  addTablePages(pdf, {
+    title: "Zestawienie symboli",
+    headings: ["Typ", "Ilość"],
+    widths: (tableWidth) => [tableWidth - 80, 80],
+    empty: "Brak symboli na widocznych warstwach.",
+    rows: rows.map((row) => [row.typeName || "-", String(row.count)]),
     startOnNewPage,
   });
 }

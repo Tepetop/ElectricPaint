@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { addGroup, addSymbol, assignSelectedToGroup } from "./commands";
 import { createEmptyProject } from "./project";
-import { collectSymbolList } from "./symbolList";
+import { collectSymbolCounts, collectSymbolList } from "./symbolList";
 
 describe("collectSymbolList", () => {
   it("zbiera instancje z grupami i opisem, pomija ukryte warstwy", () => {
@@ -26,6 +26,26 @@ describe("collectSymbolList", () => {
       { label: "L1", typeName: "Łącznik jednobiegunowy IP20", groups: "A", description: "przy łóżku" },
       { label: "O1", typeName: "Wypust oświetleniowy", groups: "A", description: "" },
     ]);
+  });
+});
+
+describe("collectSymbolCounts", () => {
+  it("liczy użyte typy z widocznych warstw w kolejności katalogu", () => {
+    let project = createEmptyProject();
+    const layerId = project.layers[0].id;
+    project = addSymbol(project, { kind: "luminaire", layerId, x: 0, y: 0 });
+    project = addSymbol(project, { kind: "switch-single", layerId, x: 10, y: 0 });
+    project = addSymbol(project, { kind: "luminaire", layerId, x: 20, y: 0 });
+    project = addLayerHidden(project);
+
+    expect(collectSymbolCounts(project)).toEqual([
+      { typeName: "Łącznik jednobiegunowy IP20", count: 1 },
+      { typeName: "Wypust oświetleniowy", count: 2 },
+    ]);
+  });
+
+  it("zwraca pustą listę, gdy nie ma widocznych symboli", () => {
+    expect(collectSymbolCounts(createEmptyProject())).toEqual([]);
   });
 });
 

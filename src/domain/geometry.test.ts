@@ -163,9 +163,15 @@ describe("geometria odcinków przewodu", () => {
     const lower = { id: "dolny", width: 2, points: [{ x: 0, y: 0 }, { x: 100, y: 0 }] };
     const upper = { id: "gorny", width: 2, points: [{ x: 0, y: 4 }, { x: 100, y: 4 }] };
     const pick = pickCablesAtPoint([lower, upper], { x: 40, y: 0 }, 1);
-    expect(pick.nearby.map((hit) => hit.id)).toEqual(["dolny", "gorny"]);
+    expect(pick.nearby.map((hit) => hit.id)).toEqual(["dolny"]);
     expect(pick.closest?.id).toBe("dolny");
     expect(pick.ambiguous).toBe(false);
+  });
+
+  it("nie łapie przewodu oddalonego o kilka pikseli od kursora", () => {
+    const cable = { id: "trasa", width: 2, points: [{ x: 0, y: 0 }, { x: 100, y: 0 }] };
+    const pick = pickCablesAtPoint([cable], { x: 40, y: 3 }, 1);
+    expect(pick.closest).toBeNull();
   });
 
   it("przy pokrywających się trasach wygrywa wierzchnia i wybór jest niejednoznaczny", () => {

@@ -47,6 +47,116 @@ function intersects(a: Box, b: Box): boolean {
   return a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
 }
 
+const SYMBOL_HIT_ALPHA = 16;
+const symbolHitMasks = new Map<string, Uint8Array>();
+const symbolHitCanvases = new Map<string, HTMLCanvasElement>();
+
+function symbolHitMask(image: HTMLImageElement): Uint8Array {
+  const cached = symbolHitMasks.get(image.src);
+  if (cached) return cached;
+  const canvas = document.createElement("canvas");
+  canvas.width = SYMBOL_SIZE;
+  canvas.height = SYMBOL_SIZE;
+  const ctx = canvas.getContext("2d");
+  const mask = new Uint8Array(SYMBOL_SIZE * SYMBOL_SIZE);
+  if (!ctx) return mask;
+  ctx.drawImage(image, 0, 0, SYMBOL_SIZE, SYMBOL_SIZE);
+  const pixels = ctx.getImageData(0, 0, SYMBOL_SIZE, SYMBOL_SIZE).data;
+  const opaque = new Uint8Array(SYMBOL_SIZE * SYMBOL_SIZE);
+  for (let i = 0; i < opaque.length; i++) opaque[i] = pixels[i * 4 + 3] >= SYMBOL_HIT_ALPHA ? 1 : 0;
+  const dilated = new Uint8Array(SYMBOL_SIZE * SYMBOL_SIZE);
+  for (let y = 0; y < SYMBOL_SIZE; y++) {
+    for (let x = 0; x < SYMBOL_SIZE; x++) {
+      let on = 0;
+      for (let dy = -1; dy <= 1 && !on; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= SYMBOL_SIZE || ny >= SYMBOL_SIZE) continue;
+          if (opaque[ny * SYMBOL_SIZE + nx]) {
+            on = 1;
+            break;
+          }
+        }
+      }
+      dilated[y * SYMBOL_SIZE + x] = on;
+    }
+  }
+  const exterior = new Uint8Array(SYMBOL_SIZE * SYMBOL_SIZE);
+  const stack: number[] = [];
+  const visit = (x: number, y: number) => {
+    if (x < 0 || y < 0 || x >= SYMBOL_SIZE || y >= SYMBOL_SIZE) return;
+    const index = y * SYMBOL_SIZE + x;
+    if (dilated[index] || exterior[index]) return;
+    exterior[index] = 1;
+    stack.push(index);
+  };
+  for (let x = 0; x < SYMBOL_SIZE; x++) {
+    visit(x, 0);
+    visit(x, SYMBOL_SIZE - 1);
+  }
+  for (let y = 0; y < SYMBOL_SIZE; y++) {
+    visit(0, y);
+    visit(SYMBOL_SIZE - 1, y);
+  }
+  while (stack.length) {
+    const index = stack.pop()!;
+    const x = index % SYMBOL_SIZE;
+    const y = (index / SYMBOL_SIZE) | 0;
+    visit(x + 1, y);
+    visit(x - 1, y);
+    visit(x, y + 1);
+    visit(x, y - 1);
+  }
+  for (let i = 0; i < mask.length; i++) mask[i] = dilated[i] || !exterior[i] ? 1 : 0;
+  symbolHitMasks.set(image.src, mask);
+  return mask;
+}
+
+function drawSymbolHit(context: Konva.Context, shape: Konva.Shape) {
+  const image = shape.getAttr("image") as HTMLImageElement | undefined;
+  const colorKey = shape.colorKey;
+  if (!image || !image.complete || !colorKey) {
+    context.beginPath();
+    context.rect(0, 0, shape.width(), shape.height());
+    context.closePath();
+    context.fillStrokeShape(shape);
+    return;
+  }
+  const cacheKey = `${image.src}|${colorKey}`;
+  let hitCanvas = symbolHitCanvases.get(cacheKey);
+  if (!hitCanvas) {
+    hitCanvas = document.createElement("canvas");
+    hitCanvas.width = SYMBOL_SIZE;
+    hitCanvas.height = SYMBOL_SIZE;
+    const ctx = hitCanvas.getContext("2d");
+    if (!ctx) return;
+    const mask = symbolHitMask(image);
+    const pixels = ctx.createImageData(SYMBOL_SIZE, SYMBOL_SIZE);
+    const r = Number.parseInt(colorKey.slice(1, 3), 16);
+    const g = Number.parseInt(colorKey.slice(3, 5), 16);
+    const b = Number.parseInt(colorKey.slice(5, 7), 16);
+    for (let i = 0; i < mask.length; i++) {
+      if (!mask[i]) continue;
+      const offset = i * 4;
+      pixels.data[offset] = r;
+      pixels.data[offset + 1] = g;
+      pixels.data[offset + 2] = b;
+      pixels.data[offset + 3] = 255;
+    }
+    ctx.putImageData(pixels, 0, 0);
+    symbolHitCanvases.set(cacheKey, hitCanvas);
+  }
+  context.drawImage(hitCanvas, 0, 0, shape.width(), shape.height());
+}
+
+function hitsForegroundElement(stage: Konva.Stage | null, pointer: Point): boolean {
+  const shape = stage?.getIntersection(pointer);
+  if (!shape) return false;
+  const type = shape.getAttr("epType");
+  return type === "symbol" || type === "text" || type === "label" || shape.getClassName() === "Text";
+}
+
 export function StageCanvas() {
   const wrapRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
@@ -135,11 +245,8 @@ export function StageCanvas() {
   const visible = project.elements.filter((el) => !hidden.has(el.layerId) && (!isCable(el) || el.visible !== false));
   const editingCable = (el: OverlayElement) =>
     isCable(el) && selectedIds.includes(el.id) && !locked.has(el.layerId) && tool === "select";
-  const painted = [
-    ...visible.filter((el) => isCable(el) && !editingCable(el)),
-    ...visible.filter((el) => !isCable(el)),
-    ...visible.filter(editingCable),
-  ];
+  const visibleCables = visible.filter((el): el is CableRoute => isCable(el));
+  const visibleObjects = visible.filter((el) => !isCable(el));
   const viewport = useEditor((s) => s.viewport);
 
   const gridLines = useMemo(() => {
@@ -186,14 +293,16 @@ export function StageCanvas() {
   }
 
   function selectableCables(): CableRoute[] {
-    return painted.filter((el): el is CableRoute => isCable(el) && !locked.has(el.layerId));
+    return visibleCables.filter((el) => !locked.has(el.layerId));
   }
 
   function onCablePointer(e: Konva.KonvaEventObject<MouseEvent>, kind: "click" | "context" | "dblclick") {
     e.cancelBubble = true;
     if (tool !== "select") return;
-    const pointer = e.target.getStage()?.getPointerPosition();
+    const stage = e.target.getStage();
+    const pointer = stage?.getPointerPosition();
     if (!pointer) return;
+    if (hitsForegroundElement(stage, pointer)) return;
     const point = canvasPointFromScreen(pointer);
     const cables = selectableCables();
     const pick = pickCablesAtPoint(cables, point, zoom);
@@ -380,27 +489,26 @@ export function StageCanvas() {
             {gridLines.map((pts, i) => (
               <Line key={i} points={pts} stroke="#00000018" strokeWidth={1} listening={false} />
             ))}
-            {painted.map((el) => {
+            {visibleCables.map((el) => (
+              <CableShape
+                key={el.id}
+                el={el}
+                selected={selectedIds.includes(el.id)}
+                locked={locked.has(el.layerId)}
+                tool={tool}
+                zoom={zoom}
+                part="line"
+                onCablePointer={onCablePointer}
+                pickAt={(point) => pickCablesAtPoint(selectableCables(), point, zoom)}
+                getLine={() => nodeRefs.current.get(el.id) as Konva.Line | undefined}
+                onRef={(node) => {
+                  if (node) nodeRefs.current.set(el.id, node);
+                  else nodeRefs.current.delete(el.id);
+                }}
+              />
+            ))}
+            {visibleObjects.map((el) => {
               const isLocked = locked.has(el.layerId);
-              const selected = selectedIds.includes(el.id);
-              if (isCable(el)) {
-                return (
-                  <CableShape
-                    key={el.id}
-                    el={el}
-                    selected={selected}
-                    locked={isLocked}
-                    tool={tool}
-                    zoom={zoom}
-                    onCablePointer={onCablePointer}
-                    pickAt={(point) => pickCablesAtPoint(selectableCables(), point, zoom)}
-                    onRef={(node) => {
-                      if (node) nodeRefs.current.set(el.id, node);
-                      else nodeRefs.current.delete(el.id);
-                    }}
-                  />
-                );
-              }
               if (isSymbol(el)) {
                 const image = symbolImage(el.kind);
                 const canMove = !isLocked && (tool === "select" || tool === "symbol");
@@ -415,6 +523,7 @@ export function StageCanvas() {
                     rotation={el.rotation}
                     scaleX={el.scale}
                     scaleY={el.scale}
+                    hitFunc={drawSymbolHit}
                     draggable={canMove}
                     onClick={(e) => {
                       e.cancelBubble = true;
@@ -494,6 +603,12 @@ export function StageCanvas() {
                   fill="#111"
                   draggable={canMoveLabel}
                   listening={canMoveLabel}
+                  ref={(node) => {
+                    if (node) {
+                      node.setAttr("epType", "label");
+                      node.setAttr("epId", el.id);
+                    }
+                  }}
                   onClick={(e) => {
                     e.cancelBubble = true;
                     if (!canMoveLabel) return;
@@ -536,8 +651,23 @@ export function StageCanvas() {
                 y2={(scaleDraft[1] ?? scalePreview ?? scaleDraft[0]).y}
               />
             )}
+            {visibleCables.filter(editingCable).map((el) => (
+              <CableShape
+                key={`${el.id}-handles`}
+                el={el}
+                selected
+                locked={locked.has(el.layerId)}
+                tool={tool}
+                zoom={zoom}
+                part="handles"
+                onCablePointer={onCablePointer}
+                pickAt={(point) => pickCablesAtPoint(selectableCables(), point, zoom)}
+                getLine={() => nodeRefs.current.get(el.id) as Konva.Line | undefined}
+                onRef={() => undefined}
+              />
+            ))}
             {marquee && (
-              <Rect x={marquee.x} y={marquee.y} width={marquee.width} height={marquee.height} stroke="#3b82f6" dash={[4, 4]} fill="#3b82f622" />
+              <Rect x={marquee.x} y={marquee.y} width={marquee.width} height={marquee.height} stroke="#3b82f6" dash={[4, 4]} fill="#3b82f622" listening={false} />
             )}
             {selectedIds
               .filter((id) => {
@@ -658,8 +788,10 @@ function CableShape({
   locked,
   tool,
   zoom,
+  part,
   onCablePointer,
   pickAt,
+  getLine,
   onRef,
 }: {
   el: Extract<OverlayElement, { type: "cable" }>;
@@ -667,30 +799,32 @@ function CableShape({
   locked: boolean;
   tool: string;
   zoom: number;
+  part: "line" | "handles";
   onCablePointer: (e: Konva.KonvaEventObject<MouseEvent>, kind: "click" | "context" | "dblclick") => void;
   pickAt: (point: Point) => { closest: { id: string } | null; ambiguous: boolean };
+  getLine: () => Konva.Line | undefined;
   onRef: (node: Konva.Line | null) => void;
 }) {
   const [editPoints, setEditPoints] = useState<Point[] | null>(null);
   const editPointsRef = useRef<Point[] | null>(null);
-  const lineRef = useRef<Konva.Line | null>(null);
   const dragged = useRef(false);
   const points = editPoints ?? el.points;
   const canEdit = selected && !locked && tool === "select";
 
   function previewLine(next: Point[]) {
-    lineRef.current?.points(polylineToFlat(next));
+    const line = getLine();
+    line?.points(polylineToFlat(next));
+    line?.getLayer()?.batchDraw();
   }
 
-  return (
-    <>
+  if (part === "line") {
+    return (
       <Line
         ref={(node) => {
-          lineRef.current = node;
           if (node) node.setAttr("epType", "cable");
           onRef(node);
         }}
-        points={polylineToFlat(points)}
+        points={polylineToFlat(el.points)}
         stroke={el.color}
         strokeWidth={el.width}
         dash={cableDash(el.style)}
@@ -713,6 +847,11 @@ function CableShape({
           onCablePointer(e, "context");
         } : undefined}
       />
+    );
+  }
+
+  return (
+    <>
       {canEdit &&
         points.map((point, index) => (
           <Circle
@@ -731,6 +870,7 @@ function CableShape({
               const next = base.map((item, i) => (i === index ? pos : item));
               editPointsRef.current = next;
               setEditPoints(next);
+              previewLine(next);
             }}
             onDragEnd={() => {
               const next = editPointsRef.current;
