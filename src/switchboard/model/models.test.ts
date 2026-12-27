@@ -7,15 +7,28 @@ const curves = ["B", "C", "D"] as const;
 const mcb1p = [2, 6, 10, 16, 20, 25] as const;
 const mcb3p = [16, 20, 32, 40, 63] as const;
 
+const rcboCurrents = [6, 10, 16, 20, 25, 32] as const;
+const rcboCurves = ["B", "C"] as const;
+const frPoles = [2, 3, 4] as const;
+const frHagerCurrents = [40, 63, 80, 100, 125] as const;
+const frSchneiderCurrents = [40, 63, 100, 125] as const;
+
 const legacyIds = [
   "MBN110E", "MBN116E", "MCN116E", "MBN316E", "MCN316E",
   "CDA240J", "CDC240J", "CDA263J", "CDA440J",
   "A9F03110", "A9F03116", "A9F04116", "A9F03316",
   "A9Z21240", "A9Z21263", "A9Z21440",
+  "ADA910D", "ADA916D", "A9D07610", "A9D07616",
+  "SBN240", "SBN263", "SBN463",
+  "A9S65240", "A9S65263", "A9S65440", "A9S65463",
 ];
 
 function rcdModels(manufacturer: (typeof manufacturers)[number]) {
   return MODELS.filter((m) => m.manufacturer === manufacturer && m.specs.kind === "rcd");
+}
+
+function kindModels(manufacturer: (typeof manufacturers)[number], kind: "rcbo" | "switch") {
+  return MODELS.filter((m) => m.manufacturer === manufacturer && m.specs.kind === kind);
 }
 
 describe("katalog MCB i RCD", () => {
@@ -79,5 +92,71 @@ describe("katalog MCB i RCD", () => {
   it("udostępnia 2 A i 100 A przy ręcznej edycji", () => {
     expect(MCB_CURRENTS).toContain(2);
     expect(RCD_CURRENTS).toContain(100);
+  });
+});
+
+describe("katalog RCBO i FR", () => {
+  it("ma RCBO 2P B i C 6–32 A, 30 mA oraz 300 mA tam gdzie jest model", () => {
+    for (const manufacturer of manufacturers) {
+      const models = kindModels(manufacturer, "rcbo");
+      expect(models.every((m) => m.specs.poles === 2 && m.specs.rcdType === "A")).toBe(true);
+      expect(models.some((m) => m.specs.currentA === 13 || m.specs.currentA === 40)).toBe(false);
+      for (const curve of rcboCurves) {
+        for (const currentA of rcboCurrents) {
+          expect(models.some((m) =>
+            m.specs.curve === curve && m.specs.currentA === currentA && m.specs.sensitivityMa === 30,
+          )).toBe(true);
+        }
+      }
+    }
+
+    const hager = kindModels("Hager", "rcbo");
+    for (const curve of rcboCurves) {
+      for (const currentA of rcboCurrents) {
+        expect(hager.some((m) =>
+          m.specs.curve === curve && m.specs.currentA === currentA && m.specs.sensitivityMa === 300,
+        )).toBe(true);
+      }
+    }
+    expect(findModel("ADA906D")?.specs).toMatchObject({
+      kind: "rcbo", curve: "B", currentA: 6, sensitivityMa: 30,
+    });
+    expect(findModel("AFA982D")?.specs).toMatchObject({
+      kind: "rcbo", curve: "C", currentA: 32, sensitivityMa: 300,
+    });
+
+    const schneider = kindModels("Schneider Electric", "rcbo");
+    expect(schneider.some((m) => m.specs.curve === "B" && m.specs.sensitivityMa === 300)).toBe(false);
+    for (const currentA of rcboCurrents) {
+      expect(schneider.some((m) =>
+        m.specs.curve === "C" && m.specs.currentA === currentA && m.specs.sensitivityMa === 300,
+      )).toBe(true);
+    }
+    expect(findModel("A9D07632")?.specs).toMatchObject({
+      kind: "rcbo", curve: "B", currentA: 32, sensitivityMa: 30,
+    });
+    expect(findModel("A9D47616")?.specs).toMatchObject({
+      kind: "rcbo", curve: "C", currentA: 16, sensitivityMa: 300,
+    });
+  });
+
+  it("ma FR 2P, 3P i 4P; Hager 40–125 A, Schneider bez 80 A", () => {
+    for (const poles of frPoles) {
+      for (const currentA of frHagerCurrents) {
+        expect(kindModels("Hager", "switch").some((m) =>
+          m.specs.poles === poles && m.specs.currentA === currentA && m.specs.widthModules === poles,
+        )).toBe(true);
+      }
+      for (const currentA of frSchneiderCurrents) {
+        expect(kindModels("Schneider Electric", "switch").some((m) =>
+          m.specs.poles === poles && m.specs.currentA === currentA && m.specs.widthModules === poles,
+        )).toBe(true);
+      }
+    }
+    expect(kindModels("Schneider Electric", "switch").some((m) => m.specs.currentA === 80)).toBe(false);
+    expect(findModel("SBN340")?.specs).toMatchObject({ kind: "switch", poles: 3, currentA: 40 });
+    expect(findModel("SBN499")?.specs).toMatchObject({ kind: "switch", poles: 4, currentA: 125 });
+    expect(findModel("A9S65391")?.specs).toMatchObject({ kind: "switch", poles: 3, currentA: 100 });
+    expect(findModel("A9S65292")?.specs).toMatchObject({ kind: "switch", poles: 2, currentA: 125 });
   });
 });

@@ -26,9 +26,13 @@ const rcd = (
   sensitivityMa: 30 | 300 = 30,
 ): Specs =>
   ({ kind: 'rcd', poles, widthModules: poles, currentA, rcdType, sensitivityMa });
-const rcbo = (currentA: number): Specs =>
-  ({ kind: 'rcbo', poles: 2, widthModules: 2, curve: 'B', currentA, rcdType: 'A', sensitivityMa: 30 });
-const isolator = (poles: 2 | 4, currentA: number): Specs =>
+const rcbo = (
+  currentA: number,
+  curve: 'B' | 'C' = 'B',
+  sensitivityMa: 30 | 300 = 30,
+): Specs =>
+  ({ kind: 'rcbo', poles: 2, widthModules: 2, curve, currentA, rcdType: 'A', sensitivityMa });
+const isolator = (poles: 2 | 3 | 4, currentA: number): Specs =>
   ({ kind: 'switch', poles, widthModules: poles, currentA });
 const lamp = (phaseLightVariant: '1' | '3'): Specs =>
   ({ kind: 'phase_light', widthModules: 1, phaseLightVariant });
@@ -70,6 +74,63 @@ function mcbModels(
   return models;
 }
 
+const RCBO_CURRENTS_CATALOG = [6, 10, 16, 20, 25, 32] as const;
+const RCBO_CURVES = ['B', 'C'] as const;
+const FR_POLES = [2, 3, 4] as const;
+const FR_HAGER_CURRENTS = [40, 63, 80, 100, 125] as const;
+const FR_SCHNEIDER_CURRENTS = [40, 63, 100, 125] as const;
+
+function hagerRcboId(curve: 'B' | 'C', currentA: number, sensitivityMa: 30 | 300) {
+  const rating = currentA + (curve === 'C' ? 50 : 0);
+  return `${sensitivityMa === 300 ? 'AFA9' : 'ADA9'}${String(rating).padStart(2, '0')}D`;
+}
+
+function schneiderRcboId(curve: 'B' | 'C', currentA: number, sensitivityMa: 30 | 300) {
+  // iDPN H Vigi has no B-curve 300 mA references.
+  if (sensitivityMa === 300) return curve === 'C' ? `A9D476${mcbRating(currentA)}` : null;
+  return `${curve === 'B' ? 'A9D076' : 'A9D376'}${mcbRating(currentA)}`;
+}
+
+function rcboModels(
+  make: (modelId: string, specs: Specs) => DeviceModel,
+  idFor: (curve: 'B' | 'C', currentA: number, sensitivityMa: 30 | 300) => string | null,
+): DeviceModel[] {
+  const models: DeviceModel[] = [];
+  for (const sensitivityMa of [30, 300] as const) {
+    for (const curve of RCBO_CURVES) {
+      for (const currentA of RCBO_CURRENTS_CATALOG) {
+        const modelId = idFor(curve, currentA, sensitivityMa);
+        if (modelId) models.push(make(modelId, rcbo(currentA, curve, sensitivityMa)));
+      }
+    }
+  }
+  return models;
+}
+
+function hagerFrId(poles: 2 | 3 | 4, currentA: number) {
+  const code = currentA === 100 ? '90' : currentA === 125 ? '99' : String(currentA);
+  return `SBN${poles}${code}`;
+}
+
+function schneiderFrId(poles: 2 | 3 | 4, currentA: number) {
+  const code = currentA === 100 ? '91' : currentA === 125 ? '92' : String(currentA);
+  return `A9S65${poles}${code}`;
+}
+
+function frModels(
+  make: (modelId: string, specs: Specs) => DeviceModel,
+  idFor: (poles: 2 | 3 | 4, currentA: number) => string,
+  currents: readonly number[],
+): DeviceModel[] {
+  const models: DeviceModel[] = [];
+  for (const poles of FR_POLES) {
+    for (const currentA of currents) {
+      models.push(make(idFor(poles, currentA), isolator(poles, currentA)));
+    }
+  }
+  return models;
+}
+
 export const MODELS: DeviceModel[] = [
   ...mcbModels(hager, hagerMcbId),
   hager('CDA225J', rcd(2, 25)),
@@ -83,11 +144,8 @@ export const MODELS: DeviceModel[] = [
   hager('CF263J', rcd(2, 63, 'A', 300)),
   hager('CF425J', rcd(4, 25, 'A', 300)),
   hager('CF440J', rcd(4, 40, 'A', 300)),
-  hager('ADA910D', rcbo(10)),
-  hager('ADA916D', rcbo(16)),
-  hager('SBN240', isolator(2, 40)),
-  hager('SBN263', isolator(2, 63)),
-  hager('SBN463', isolator(4, 63)),
+  ...rcboModels(hager, hagerRcboId),
+  ...frModels(hager, hagerFrId, FR_HAGER_CURRENTS),
   hager('SVN122', lamp('1')),
   hager('SVN129', lamp('3')),
   hager('SPB215', spd(2)),
@@ -106,12 +164,8 @@ export const MODELS: DeviceModel[] = [
   schneider('A9Z24425', 'iID', rcd(4, 25, 'A', 300)),
   schneider('A9Z24440', 'iID', rcd(4, 40, 'A', 300)),
   schneider('A9Z24491', 'iID', rcd(4, 100, 'A', 300)),
-  schneider('A9D07610', 'iDPN H Vigi', rcbo(10)),
-  schneider('A9D07616', 'iDPN H Vigi', rcbo(16)),
-  schneider('A9S65240', 'iSW', isolator(2, 40)),
-  schneider('A9S65263', 'iSW', isolator(2, 63)),
-  schneider('A9S65440', 'iSW', isolator(4, 40)),
-  schneider('A9S65463', 'iSW', isolator(4, 63)),
+  ...rcboModels((modelId, specs) => schneider(modelId, 'iDPN H Vigi', specs), schneiderRcboId),
+  ...frModels((modelId, specs) => schneider(modelId, 'iSW', specs), schneiderFrId, FR_SCHNEIDER_CURRENTS),
   schneider('A9E18320', 'iIL', lamp('1')),
   schneider('A9E18327', 'iIL', lamp('3')),
   schneider('A9L40501', 'iPRD40r', spd(2)),

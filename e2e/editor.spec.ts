@@ -243,6 +243,7 @@ test("wybór modelu RCD przed wstawieniem i po nim, zapis oraz eksport", async (
   const model = workspace.getByRole("combobox", { name: "Model" });
   const rcd = workspace.getByRole("button", { name: /RCD/ });
   await rcd.click();
+  await expect(manufacturer).toHaveValue("Schneider Electric");
   await manufacturer.selectOption("Hager");
   await model.selectOption("CDA440J");
   await board.hover({ position: await scaledBoardPoint(page, 115, 145) });

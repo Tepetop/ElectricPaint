@@ -33,7 +33,8 @@ describe("SwitchboardWorkspace", () => {
 
   it("pokazuje producenta od razu po otwarciu rozdzielnicy", () => {
     render(<SwitchboardWorkspace active />);
-    expect(screen.getByRole("combobox", { name: "Producent" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Producent" })).toHaveValue("Schneider Electric");
+    expect(screen.getByRole("combobox", { name: "Model" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Hager" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "Schneider Electric" })).toBeInTheDocument();
   });
