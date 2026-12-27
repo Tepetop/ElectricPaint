@@ -1,4 +1,4 @@
-import { expect, test, type Download } from "@playwright/test";
+import { expect, test, type Download, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
@@ -195,6 +195,15 @@ test("ekran startowy nie ma zakładek", async ({ page }) => {
   await expect(page.getByRole("tab")).toHaveCount(0);
 });
 
+async function waitForBoardFit(page: Page) {
+  await expect.poll(() => page.evaluate(() => window.__sb!.getState().needsFit)).toBe(false);
+}
+
+async function scaledBoardPoint(page: Page, x: number, y: number) {
+  const scale = await page.evaluate(() => window.__sb!.getState().scale);
+  return { x: x * scale, y: y * scale };
+}
+
 test("moduł projektowania rozdzielnicy i powrót do rzutów", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Nowy projekt" }).click();
@@ -206,6 +215,7 @@ test("moduł projektowania rozdzielnicy i powrót do rzutów", async ({ page }) 
 
   await page.getByRole("button", { name: "Projektowanie rozdzielnicy" }).click();
   await expect(page.getByTestId("switchboard-workspace")).toBeVisible();
+  await waitForBoardFit(page);
   await expect(page.getByText("Katalog")).toBeVisible();
 
   await page.evaluate(() => {
@@ -226,6 +236,7 @@ test("wybór modelu RCD przed wstawieniem i po nim, zapis oraz eksport", async (
   await page.goto("/");
   await page.getByRole("button", { name: "Nowy projekt" }).click();
   await page.getByRole("button", { name: "Projektowanie rozdzielnicy" }).click();
+  await waitForBoardFit(page);
   const workspace = page.getByTestId("switchboard-workspace");
   const board = workspace.locator(".board-svg");
   const manufacturer = workspace.getByRole("combobox", { name: "Producent" });
@@ -234,16 +245,16 @@ test("wybór modelu RCD przed wstawieniem i po nim, zapis oraz eksport", async (
   await rcd.click();
   await manufacturer.selectOption("Hager");
   await model.selectOption("CDA440J");
-  await board.hover({ position: { x: 115, y: 145 } });
+  await board.hover({ position: await scaledBoardPoint(page, 115, 145) });
   await expect(board.locator('[data-model="CDA440J"]')).toBeVisible();
-  await board.hover({ position: { x: 5, y: 145 } });
+  await board.hover({ position: await scaledBoardPoint(page, 5, 145) });
   await expect(board.locator('[data-model="CDA440J"]')).toHaveCount(0);
-  await board.click({ position: { x: 115, y: 145 } });
+  await board.click({ position: await scaledBoardPoint(page, 115, 145) });
   await expect(board.locator('[data-model="CDA440J"]')).toBeVisible();
   await expect(rcd).toHaveAttribute("aria-pressed", "false");
   await expect(manufacturer).toHaveValue("Hager");
   await expect(model).toHaveValue("CDA440J");
-  await board.click({ position: { x: 185, y: 145 } });
+  await board.click({ position: await scaledBoardPoint(page, 185, 145) });
   expect(await page.evaluate(() => window.__sb!.getState().history.present.devices[0].startModule)).toBe(0);
   await workspace.getByRole("textbox", { name: "Opis obwodu" }).fill("Piętro");
   await manufacturer.selectOption("Schneider Electric");
@@ -270,6 +281,40 @@ test("wybór modelu RCD przed wstawieniem i po nim, zapis oraz eksport", async (
   expect(svg).not.toContain("CDA440J");
   const png = await readFile(await download("PNG"));
   expect(png.subarray(1, 4).toString()).toBe("PNG");
+});
+
+test("plansza rozdzielnicy centruje widok i zoomuje względem kursora", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Nowy projekt" }).click();
+  await page.getByRole("button", { name: "Projektowanie rozdzielnicy" }).click();
+  const workspace = page.getByTestId("switchboard-workspace");
+  await expect(workspace).toBeVisible();
+  await waitForBoardFit(page);
+
+  const viewport = workspace.locator(".sb-board-viewport");
+  const board = workspace.locator(".board-svg");
+  const viewportBox = await viewport.boundingBox();
+  const boardBox = await board.boundingBox();
+  if (!viewportBox || !boardBox) throw new Error("Brak planszy rozdzielnicy");
+  expect(Math.abs(boardBox.x + boardBox.width / 2 - (viewportBox.x + viewportBox.width / 2))).toBeLessThan(3);
+  expect(Math.abs(boardBox.y + boardBox.height / 2 - (viewportBox.y + viewportBox.height / 2))).toBeLessThan(3);
+
+  const before = await page.evaluate(() => window.__sb!.getState());
+  const cursor = {
+    x: viewportBox.x + viewportBox.width * 0.35,
+    y: viewportBox.y + viewportBox.height * 0.4,
+  };
+  const local = { x: cursor.x - viewportBox.x, y: cursor.y - viewportBox.y };
+  const world = {
+    x: (local.x - before.pan.x) / before.scale,
+    y: (local.y - before.pan.y) / before.scale,
+  };
+  await page.mouse.move(cursor.x, cursor.y);
+  await page.mouse.wheel(0, -120);
+  await expect.poll(() => page.evaluate(() => window.__sb!.getState().scale)).toBeGreaterThan(before.scale);
+  const after = await page.evaluate(() => window.__sb!.getState());
+  expect(Math.abs(after.pan.x + world.x * after.scale - local.x)).toBeLessThan(1);
+  expect(Math.abs(after.pan.y + world.y * after.scale - local.y)).toBeLessThan(1);
 });
 
 test("Esc czyści zaznaczenie", async ({ page }) => {

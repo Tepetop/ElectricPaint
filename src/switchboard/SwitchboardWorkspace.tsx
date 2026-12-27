@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { isTauri } from "../services/desktop";
 import { Board } from "./board/Board";
+import { zoomAtPoint } from "./board/geometry";
 import { createDevice } from "./model/catalog";
 import { findFirstFreeSlot } from "./model/rules";
 import type { ResizeBlock } from "./model/reducer";
@@ -15,7 +16,7 @@ import {
   dispatchBoard,
   getBoardState,
   setBoardPan,
-  setBoardScale,
+  setBoardView,
   setExportTheme,
   setPending,
   useBoard,
@@ -33,6 +34,7 @@ export function SwitchboardWorkspace({ active }: Props) {
   const history = useBoard((s) => s.history);
   const scale = useBoard((s) => s.scale);
   const pan = useBoard((s) => s.pan);
+  const needsFit = useBoard((s) => s.needsFit);
   const pending = useBoard((s) => s.pending);
   const preview = useMemo(() => pending
     ? createDevice(pending.kind, history.present.supply, 0, 0, "__preview", pending.modelId)
@@ -143,7 +145,21 @@ export function SwitchboardWorkspace({ active }: Props) {
         history={history}
         dispatch={dispatch}
         scale={scale}
-        onScaleChange={setBoardScale}
+        onScaleChange={(next) => {
+          const viewport = document.querySelector<HTMLElement>(".sb-board-viewport");
+          const current = getBoardState();
+          if (!viewport || viewport.clientWidth < 10 || viewport.clientHeight < 10) {
+            setBoardView({ scale: next, pan: current.pan });
+            return;
+          }
+          setBoardView({
+            scale: next,
+            pan: zoomAtPoint(current.pan, current.scale, next, {
+              x: viewport.clientWidth / 2,
+              y: viewport.clientHeight / 2,
+            }),
+          });
+        }}
         exportTheme={exportTheme}
         onExportThemeChange={setExportTheme}
         onSaveJson={() => {
@@ -186,11 +202,13 @@ export function SwitchboardWorkspace({ active }: Props) {
           onModel={(kind, modelId) => setPending({ kind, modelId })}
         />
         <Board
+          active={active}
           history={history}
           dispatch={dispatchBoard}
           scale={scale}
-          onScaleChange={setBoardScale}
           pan={pan}
+          needsFit={needsFit}
+          onViewChange={setBoardView}
           onPanChange={setBoardPan}
           pending={preview}
           onCancelPending={() => setPending(null)}

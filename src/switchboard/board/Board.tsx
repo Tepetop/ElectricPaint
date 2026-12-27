@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -9,16 +10,27 @@ import {
 import type { ProjectAction } from "../model/reducer";
 import { canPlace } from "../model/rules";
 import type { DeviceItem, HistoryState } from "../model/types";
-import { MODULE_MM, PX_PER_MM, computeLayout, hitTestSlot } from "./geometry";
+import {
+  MODULE_MM,
+  PX_PER_MM,
+  boardSizePx,
+  clampBoardScale,
+  computeLayout,
+  fitBoardView,
+  hitTestSlot,
+  zoomAtPoint,
+} from "./geometry";
 import { BoardScene, type GhostPreview } from "./BoardScene";
 import { DARK_THEME } from "./theme";
 
 interface BoardProps {
+  active: boolean;
   history: HistoryState;
   dispatch: (action: ProjectAction) => void;
   scale: number;
-  onScaleChange: (s: number) => void;
   pan: { x: number; y: number };
+  needsFit: boolean;
+  onViewChange: (view: { scale: number; pan: { x: number; y: number } }) => void;
   onPanChange: (pan: { x: number; y: number }) => void;
   pending: DeviceItem | null;
   onCancelPending: () => void;
@@ -42,11 +54,13 @@ function pointerToMm(
 }
 
 export function Board({
+  active,
   history,
   dispatch,
   scale,
-  onScaleChange,
   pan,
+  needsFit,
+  onViewChange,
   onPanChange,
   pending,
   onCancelPending,
@@ -56,6 +70,25 @@ export function Board({
   const [ghost, setGhost] = useState<GhostPreview | null>(null);
   const [drag, setDrag] = useState<DragMode | null>(null);
   const layout = computeLayout(project);
+
+  useLayoutEffect(() => {
+    if (!active || !needsFit) return;
+    const el = wrapRef.current;
+    if (!el) return;
+
+    const applyFit = () => {
+      const view = fitBoardView(
+        { width: el.clientWidth, height: el.clientHeight },
+        boardSizePx(project),
+      );
+      if (view) onViewChange(view);
+    };
+
+    applyFit();
+    const observer = new ResizeObserver(applyFit);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [active, needsFit, onViewChange, project]);
 
   useEffect(() => {
     setGhost(null);
@@ -182,8 +215,17 @@ export function Board({
 
   const onWheel = (e: ReactWheelEvent) => {
     e.preventDefault();
+    const el = wrapRef.current;
+    if (!el) return;
     const factor = e.deltaY < 0 ? 1.08 : 1 / 1.08;
-    onScaleChange(Math.min(3, Math.max(0.35, +(scale * factor).toFixed(3))));
+    const nextScale = clampBoardScale(+(scale * factor).toFixed(3));
+    if (nextScale === scale) return;
+    const rect = el.getBoundingClientRect();
+    const point = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    onViewChange({
+      scale: nextScale,
+      pan: zoomAtPoint(pan, scale, nextScale, point),
+    });
   };
 
   return (

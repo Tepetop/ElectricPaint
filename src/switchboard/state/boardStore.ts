@@ -7,6 +7,7 @@ export type BoardUiState = {
   history: HistoryState;
   scale: number;
   pan: { x: number; y: number };
+  needsFit: boolean;
   pending: { kind: DeviceKind; modelId?: string } | null;
   exportTheme: ExportTheme;
   filePath: string | null;
@@ -21,6 +22,7 @@ let state: BoardUiState = {
   history: createInitialState(bootProject()),
   scale: 1,
   pan: { x: 40, y: 40 },
+  needsFit: true,
   pending: null,
   exportTheme: "print",
   filePath: null,
@@ -82,11 +84,15 @@ export function dispatchBoard(action: ProjectAction): ResizeBlock | null {
 }
 
 export function setBoardScale(scale: number) {
-  setState({ scale });
+  setState({ scale, needsFit: false });
 }
 
 export function setBoardPan(pan: { x: number; y: number }) {
-  setState({ pan });
+  setState({ pan, needsFit: false });
+}
+
+export function setBoardView(view: { scale: number; pan: { x: number; y: number } }) {
+  setState({ scale: view.scale, pan: view.pan, needsFit: false });
 }
 
 export function setPending(pending: BoardUiState["pending"]) {
@@ -115,6 +121,7 @@ export function loadBoardProject(project: BoardProject, filePath: string | null)
     dirty: false,
     editRevision: 0,
     savedRevision: 0,
+    needsFit: true,
   });
 }
 
@@ -128,6 +135,7 @@ export function newBoardProject() {
     dirty: false,
     editRevision: 0,
     savedRevision: 0,
+    needsFit: true,
   });
 }
 
@@ -136,6 +144,7 @@ export function resetBoardForTests() {
     history: createInitialState(),
     scale: 1,
     pan: { x: 40, y: 40 },
+    needsFit: true,
     pending: null,
     exportTheme: "print",
     filePath: null,

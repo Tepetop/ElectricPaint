@@ -1,13 +1,34 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
+import { boardSizePx, fitBoardView } from "./board/geometry";
 import { SwitchboardWorkspace } from "./SwitchboardWorkspace";
 import { dispatchBoard, getBoardState, resetBoardForTests } from "./state/boardStore";
+
+const clientWidthDesc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth");
+const clientHeightDesc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientHeight");
+
+function mockBoardViewport(width: number, height: number) {
+  Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+    configurable: true,
+    get() {
+      return (this as HTMLElement).classList.contains("sb-board-viewport") ? width : 0;
+    },
+  });
+  Object.defineProperty(HTMLElement.prototype, "clientHeight", {
+    configurable: true,
+    get() {
+      return (this as HTMLElement).classList.contains("sb-board-viewport") ? height : 0;
+    },
+  });
+}
 
 describe("SwitchboardWorkspace", () => {
   afterEach(() => {
     cleanup();
     resetBoardForTests();
+    if (clientWidthDesc) Object.defineProperty(HTMLElement.prototype, "clientWidth", clientWidthDesc);
+    if (clientHeightDesc) Object.defineProperty(HTMLElement.prototype, "clientHeight", clientHeightDesc);
   });
 
   it("pokazuje producenta od razu po otwarciu rozdzielnicy", () => {
@@ -54,5 +75,64 @@ describe("SwitchboardWorkspace", () => {
     await user.click(screen.getByRole("button", { name: /Odłącz model/ }));
     expect(screen.getByRole("combobox", { name: "Prąd" })).toHaveValue("63");
     expect(container.querySelector(".board-svg [data-model]")).toBeNull();
+  });
+
+  it("dopasowuje i centruje rozdzielnicę przy otwarciu", () => {
+    mockBoardViewport(800, 600);
+    render(<SwitchboardWorkspace active />);
+    const state = getBoardState();
+    const expected = fitBoardView({ width: 800, height: 600 }, boardSizePx(state.history.present));
+    expect(expected).not.toBeNull();
+    expect(state.needsFit).toBe(false);
+    expect(state.scale).toBeCloseTo(expected!.scale);
+    expect(state.pan.x).toBeCloseTo(expected!.pan.x);
+    expect(state.pan.y).toBeCloseTo(expected!.pan.y);
+  });
+
+  it("zachowuje widok po ukryciu i ponownym pokazaniu", () => {
+    mockBoardViewport(800, 600);
+    const { rerender } = render(<SwitchboardWorkspace active />);
+    const fitted = getBoardState();
+    rerender(<SwitchboardWorkspace active={false} />);
+    rerender(<SwitchboardWorkspace active />);
+    expect(getBoardState().scale).toBeCloseTo(fitted.scale);
+    expect(getBoardState().pan).toEqual(fitted.pan);
+    expect(getBoardState().needsFit).toBe(false);
+  });
+
+  it("przybliża kółkiem względem kursora", () => {
+    mockBoardViewport(800, 600);
+    const { container } = render(<SwitchboardWorkspace active />);
+    const viewport = container.querySelector(".sb-board-viewport") as HTMLElement;
+    viewport.getBoundingClientRect = () =>
+      ({
+        left: 10,
+        top: 20,
+        width: 800,
+        height: 600,
+        right: 810,
+        bottom: 620,
+        x: 10,
+        y: 20,
+        toJSON() {
+          return {};
+        },
+      }) as DOMRect;
+
+    const before = getBoardState();
+    const point = { x: 250, y: 180 };
+    const world = {
+      x: (point.x - before.pan.x) / before.scale,
+      y: (point.y - before.pan.y) / before.scale,
+    };
+    fireEvent.wheel(viewport, {
+      deltaY: -100,
+      clientX: 10 + point.x,
+      clientY: 20 + point.y,
+    });
+    const after = getBoardState();
+    expect(after.scale).toBeGreaterThan(before.scale);
+    expect(after.pan.x + world.x * after.scale).toBeCloseTo(point.x);
+    expect(after.pan.y + world.y * after.scale).toBeCloseTo(point.y);
   });
 });
