@@ -30,8 +30,8 @@ export const KIND_META: KindMeta[] = [
   { kind: 'custom', label: 'Aparat własny', shortLabel: 'Custom', accent: '#ec4899' },
 ];
 
-export const MCB_CURRENTS = [6, 10, 13, 16, 20, 25, 32, 40, 50, 63] as const;
-export const RCD_CURRENTS = [25, 40, 63, 80] as const;
+export const MCB_CURRENTS = [2, 6, 10, 13, 16, 20, 25, 32, 40, 50, 63] as const;
+export const RCD_CURRENTS = [25, 40, 63, 80, 100] as const;
 export const RCBO_CURRENTS = [6, 10, 13, 16, 20, 25, 32] as const;
 export const SWITCH_CURRENTS = [40, 63, 80, 100, 125] as const;
 export const DIST_CURRENTS = [80, 100, 125, 160] as const;

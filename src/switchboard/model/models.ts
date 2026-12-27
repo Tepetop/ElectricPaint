@@ -1,4 +1,4 @@
-import type { DeviceItem } from './types';
+import type { Curve, DeviceItem } from './types';
 
 type Specs = Omit<DeviceItem, 'id' | 'row' | 'startModule' | 'label' | 'symbolTag' | 'customColor'>;
 
@@ -17,10 +17,15 @@ function schneider(modelId: string, series: string, specs: Specs): DeviceModel {
   return { manufacturer: 'Schneider Electric', series, specs: { modelId, ...specs } };
 }
 
-const mcb = (poles: 1 | 3, curve: 'B' | 'C', currentA: number): Specs =>
+const mcb = (poles: 1 | 3, curve: Curve, currentA: number): Specs =>
   ({ kind: 'mcb', poles, widthModules: poles, curve, currentA });
-const rcd = (poles: 2 | 4, currentA: number, rcdType: 'A' | 'AC' = 'A'): Specs =>
-  ({ kind: 'rcd', poles, widthModules: poles, currentA, rcdType, sensitivityMa: 30 });
+const rcd = (
+  poles: 2 | 4,
+  currentA: number,
+  rcdType: 'A' | 'AC' = 'A',
+  sensitivityMa: 30 | 300 = 30,
+): Specs =>
+  ({ kind: 'rcd', poles, widthModules: poles, currentA, rcdType, sensitivityMa });
 const rcbo = (currentA: number): Specs =>
   ({ kind: 'rcbo', poles: 2, widthModules: 2, curve: 'B', currentA, rcdType: 'A', sensitivityMa: 30 });
 const isolator = (poles: 2 | 4, currentA: number): Specs =>
@@ -30,16 +35,54 @@ const lamp = (phaseLightVariant: '1' | '3'): Specs =>
 const spd = (poles: 2 | 4): Specs =>
   ({ kind: 'spd', poles, widthModules: poles, spdClass: 'T2' });
 
+const MCB_1P_CURRENTS = [2, 6, 10, 16, 20, 25] as const;
+const MCB_3P_CURRENTS = [16, 20, 32, 40, 63] as const;
+const MCB_CURVES: Curve[] = ['B', 'C', 'D'];
+
+function mcbRating(currentA: number) {
+  return String(currentA).padStart(2, '0');
+}
+
+function hagerMcbId(poles: 1 | 3, curve: Curve, currentA: number) {
+  const rating = mcbRating(currentA);
+  if (curve === 'D') return `NDN${poles}${rating}`;
+  return `${curve === 'B' ? 'MBN' : 'MCN'}${poles}${rating}E`;
+}
+
+function schneiderMcbId(poles: 1 | 3, curve: Curve, currentA: number) {
+  const curveCode = curve === 'B' ? '3' : curve === 'C' ? '4' : '5';
+  return `A9F0${curveCode}${poles}${mcbRating(currentA)}`;
+}
+
+function mcbModels(
+  make: (modelId: string, specs: Specs) => DeviceModel,
+  idFor: (poles: 1 | 3, curve: Curve, currentA: number) => string,
+): DeviceModel[] {
+  const models: DeviceModel[] = [];
+  for (const poles of [1, 3] as const) {
+    const currents = poles === 1 ? MCB_1P_CURRENTS : MCB_3P_CURRENTS;
+    for (const curve of MCB_CURVES) {
+      for (const currentA of currents) {
+        models.push(make(idFor(poles, curve, currentA), mcb(poles, curve, currentA)));
+      }
+    }
+  }
+  return models;
+}
+
 export const MODELS: DeviceModel[] = [
-  hager('MBN110E', mcb(1, 'B', 10)),
-  hager('MBN116E', mcb(1, 'B', 16)),
-  hager('MCN116E', mcb(1, 'C', 16)),
-  hager('MBN316E', mcb(3, 'B', 16)),
-  hager('MCN316E', mcb(3, 'C', 16)),
+  ...mcbModels(hager, hagerMcbId),
+  hager('CDA225J', rcd(2, 25)),
   hager('CDA240J', rcd(2, 40)),
   hager('CDC240J', rcd(2, 40, 'AC')),
   hager('CDA263J', rcd(2, 63)),
+  hager('CDA425J', rcd(4, 25)),
   hager('CDA440J', rcd(4, 40)),
+  hager('CF225J', rcd(2, 25, 'A', 300)),
+  hager('CF240J', rcd(2, 40, 'A', 300)),
+  hager('CF263J', rcd(2, 63, 'A', 300)),
+  hager('CF425J', rcd(4, 25, 'A', 300)),
+  hager('CF440J', rcd(4, 40, 'A', 300)),
   hager('ADA910D', rcbo(10)),
   hager('ADA916D', rcbo(16)),
   hager('SBN240', isolator(2, 40)),
@@ -50,13 +93,19 @@ export const MODELS: DeviceModel[] = [
   hager('SPB215', spd(2)),
   hager('SPN415', spd(4)),
   hager('KJ125C', { kind: 'dist_block', widthModules: 7, currentA: 125 }),
-  schneider('A9F03110', 'iC60N', mcb(1, 'B', 10)),
-  schneider('A9F03116', 'iC60N', mcb(1, 'B', 16)),
-  schneider('A9F04116', 'iC60N', mcb(1, 'C', 16)),
-  schneider('A9F03316', 'iC60N', mcb(3, 'B', 16)),
+  ...mcbModels((modelId, specs) => schneider(modelId, 'iC60N', specs), schneiderMcbId),
+  schneider('A9Z21225', 'iID', rcd(2, 25)),
   schneider('A9Z21240', 'iID', rcd(2, 40)),
   schneider('A9Z21263', 'iID', rcd(2, 63)),
+  schneider('A9Z21425', 'iID', rcd(4, 25)),
   schneider('A9Z21440', 'iID', rcd(4, 40)),
+  schneider('A9Z21491', 'iID', rcd(4, 100)),
+  schneider('A9Z24225', 'iID', rcd(2, 25, 'A', 300)),
+  schneider('A9Z24240', 'iID', rcd(2, 40, 'A', 300)),
+  schneider('A9Z24263', 'iID', rcd(2, 63, 'A', 300)),
+  schneider('A9Z24425', 'iID', rcd(4, 25, 'A', 300)),
+  schneider('A9Z24440', 'iID', rcd(4, 40, 'A', 300)),
+  schneider('A9Z24491', 'iID', rcd(4, 100, 'A', 300)),
   schneider('A9D07610', 'iDPN H Vigi', rcbo(10)),
   schneider('A9D07616', 'iDPN H Vigi', rcbo(16)),
   schneider('A9S65240', 'iSW', isolator(2, 40)),
