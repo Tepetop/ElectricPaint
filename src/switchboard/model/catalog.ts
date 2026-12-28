@@ -34,7 +34,7 @@ export const MCB_CURRENTS = [2, 6, 10, 13, 16, 20, 25, 32, 40, 50, 63] as const;
 export const RCD_CURRENTS = [25, 40, 63, 80, 100] as const;
 export const RCBO_CURRENTS = [6, 10, 13, 16, 20, 25, 32] as const;
 export const SWITCH_CURRENTS = [40, 63, 80, 100, 125] as const;
-export const DIST_CURRENTS = [80, 100, 125, 160] as const;
+export const DIST_CURRENTS = [24, 32, 63, 80, 100, 125, 160] as const;
 export const CURVES: Curve[] = ['B', 'C', 'D'];
 export const RCD_TYPES: RcdType[] = ['AC', 'A', 'F', 'B'];
 export const SPD_CLASSES: SpdClass[] = ['T1+T2', 'T2'];
@@ -143,7 +143,7 @@ export function deviceParamSummary(d: Omit<DeviceItem, 'id' | 'row' | 'startModu
     case 'spd':
       return `${meta.shortLabel} ${d.spdClass ?? ''} ${d.widthModules}M`.trim();
     case 'dist_block':
-      return `${meta.shortLabel} ${d.widthModules}M ${d.currentA ?? ''}A`.trim();
+      return `${meta.shortLabel} ${d.poles ? `${d.poles}P ` : ''}${d.widthModules}M ${d.currentA ?? ''}A`.trim();
     case 'blank':
       return `${meta.shortLabel} ${d.widthModules}M`;
     case 'custom':
@@ -198,7 +198,7 @@ export function canEditWidth(kind: DeviceKind): boolean {
 export function widthRange(kind: DeviceKind): { min: number; max: number } {
   switch (kind) {
     case 'dist_block':
-      return { min: 2, max: 8 };
+      return { min: 1, max: 12 };
     case 'spd':
       return { min: 1, max: 8 };
     case 'rcbo':

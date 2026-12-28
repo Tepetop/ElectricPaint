@@ -18,6 +18,12 @@ describe("katalog wyboru aparatów", () => {
     expect(hager.every((item) => item.manufacturer === "Hager")).toBe(true);
     expect(pickerManufacturers(items, "blank")).toEqual([]);
     expect(pickerManufacturers(items, "mcb")).toEqual(["Hager", "Schneider Electric"]);
+    expect(pickerManufacturers(items, "dist_block")).toEqual([
+      "Hager", "PAWBOL", "Phoenix Contact", "Schneider Electric",
+    ]);
+    const pawbol = filterPickerItems(items, { kind: "dist_block", manufacturer: "PAWBOL", query: "E.4150" });
+    expect(pawbol.map((item) => item.modelId)).toEqual(["E.4150/N", "E.4150/SZ", "E.4150/Ż-Z"]);
+    expect(pawbol.every((item) => item.summary.includes("1P") && item.summary.includes("160A"))).toBe(true);
 
     const b16 = filterPickerItems(items, { kind: "all", manufacturer: "", query: "B16, 1p" });
     expect(b16.length).toBeGreaterThan(0);

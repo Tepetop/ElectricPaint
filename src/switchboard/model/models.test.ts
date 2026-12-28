@@ -160,3 +160,33 @@ describe("katalog RCBO i FR", () => {
     expect(findModel("A9S65292")?.specs).toMatchObject({ kind: "switch", poles: 2, currentA: 125 });
   });
 });
+
+describe("katalog bloków rozdzielczych", () => {
+  it("zachowuje dotychczasowe bloki Hager i Schneider", () => {
+    expect(findModel("KJ125C")?.specs).toMatchObject({ kind: "dist_block", widthModules: 7, currentA: 125 });
+    expect(findModel("LVS04045")?.specs).toMatchObject({ kind: "dist_block", widthModules: 6, currentA: 125 });
+  });
+
+  it("dodaje bloki PAWBOL, Phoenix Contact oraz kolejne Hager i Schneider", () => {
+    expect(findModel("E.4150/N")).toMatchObject({
+      manufacturer: "PAWBOL",
+      specs: { kind: "dist_block", poles: 1, widthModules: 2, currentA: 160 },
+    });
+    expect(findModel("E.4150/Ż-Z")?.series).toBe("PE");
+    expect(findModel("E.4090/SZ")?.specs.widthModules).toBe(5);
+    expect(findModel("E.4096/80")?.specs).toMatchObject({ poles: 1, widthModules: 4, currentA: 80 });
+    expect(findModel("PTFIX 10/6X4-NS35A BU")).toMatchObject({
+      manufacturer: "Phoenix Contact",
+      specs: { kind: "dist_block", poles: 1, widthModules: 2, currentA: 32 },
+    });
+    expect(findModel("PTFIX 10/12X4-NS35A BU")?.specs.widthModules).toBe(3);
+    expect(findModel("PTFIX 6/18X2,5-NS35 GY")?.specs.currentA).toBe(24);
+    expect(findModel("TB-EE-DB 125/2+6")?.specs).toMatchObject({ poles: 1, widthModules: 2, currentA: 125 });
+    expect(findModel("KJ100A")?.specs).toMatchObject({ poles: 4, widthModules: 4, currentA: 100 });
+    expect(findModel("KJ125B")?.specs.widthModules).toBe(10);
+    expect(findModel("KJ160A")?.specs).toMatchObject({ poles: 4, widthModules: 9, currentA: 160 });
+    expect(findModel("LVS04040")?.specs).toMatchObject({ poles: 4, widthModules: 4, currentA: 63 });
+    expect(MODELS.filter((m) => m.specs.kind === "dist_block").map((m) => m.manufacturer))
+      .toEqual(expect.arrayContaining(["Hager", "Schneider Electric", "PAWBOL", "Phoenix Contact"]));
+  });
+});

@@ -3,7 +3,7 @@ import type { Curve, DeviceItem } from './types';
 type Specs = Omit<DeviceItem, 'id' | 'row' | 'startModule' | 'label' | 'symbolTag' | 'customColor'>;
 
 export interface DeviceModel {
-  manufacturer: 'Hager' | 'Schneider Electric';
+  manufacturer: 'Hager' | 'Schneider Electric' | 'PAWBOL' | 'Phoenix Contact';
   series: string;
   specs: Specs & { modelId: string };
 }
@@ -15,6 +15,14 @@ function hager(modelId: string, specs: Specs): DeviceModel {
 
 function schneider(modelId: string, series: string, specs: Specs): DeviceModel {
   return { manufacturer: 'Schneider Electric', series, specs: { modelId, ...specs } };
+}
+
+function pawbol(modelId: string, series: string, specs: Specs): DeviceModel {
+  return { manufacturer: 'PAWBOL', series, specs: { modelId, ...specs } };
+}
+
+function phoenix(modelId: string, series: string, specs: Specs): DeviceModel {
+  return { manufacturer: 'Phoenix Contact', series, specs: { modelId, ...specs } };
 }
 
 const mcb = (poles: 1 | 3, curve: Curve, currentA: number): Specs =>
@@ -38,6 +46,19 @@ const lamp = (phaseLightVariant: '1' | '3'): Specs =>
   ({ kind: 'phase_light', widthModules: 1, phaseLightVariant });
 const spd = (poles: 2 | 4): Specs =>
   ({ kind: 'spd', poles, widthModules: poles, spdClass: 'T2' });
+const dist = (poles: 1 | 4, widthModules: number, currentA: number): Specs =>
+  ({ kind: 'dist_block', poles, widthModules, currentA });
+
+const PAWBOL_COLORS = [
+  { suffix: 'N', series: 'N' },
+  { suffix: 'SZ', series: 'L' },
+  { suffix: 'Ż-Z', series: 'PE' },
+] as const;
+
+function pawbolFamily(base: string, widthModules: number, currentA: number): DeviceModel[] {
+  return PAWBOL_COLORS.map(({ suffix, series }) =>
+    pawbol(`${base}/${suffix}`, series, dist(1, widthModules, currentA)));
+}
 
 const MCB_1P_CURRENTS = [2, 6, 10, 16, 20, 25] as const;
 const MCB_3P_CURRENTS = [16, 20, 32, 40, 63] as const;
@@ -151,6 +172,10 @@ export const MODELS: DeviceModel[] = [
   hager('SPB215', spd(2)),
   hager('SPN415', spd(4)),
   hager('KJ125C', { kind: 'dist_block', widthModules: 7, currentA: 125 }),
+  hager('KJ100A', dist(4, 4, 100)),
+  hager('KJ02E', dist(4, 6, 125)),
+  hager('KJ160A', dist(4, 9, 160)),
+  hager('KJ125B', dist(4, 10, 125)),
   ...mcbModels((modelId, specs) => schneider(modelId, 'iC60N', specs), schneiderMcbId),
   schneider('A9Z21225', 'iID', rcd(2, 25)),
   schneider('A9Z21240', 'iID', rcd(2, 40)),
@@ -171,6 +196,26 @@ export const MODELS: DeviceModel[] = [
   schneider('A9L40501', 'iPRD40r', spd(2)),
   schneider('A9L40601', 'iPRD40r', spd(4)),
   schneider('LVS04045', 'Distribloc', { kind: 'dist_block', widthModules: 6, currentA: 125 }),
+  schneider('LVS04040', 'Distribloc', dist(4, 4, 63)),
+  schneider('LVS04041', 'Distribloc', dist(4, 4, 63)),
+  ...pawbolFamily('E.4150', 2, 160),
+  ...pawbolFamily('E.4090', 5, 160),
+  ...pawbolFamily('E.4094', 4, 160),
+  ...pawbolFamily('E.4095', 4, 100),
+  pawbol('E.4096/80', 'SPLIT', dist(1, 4, 80)),
+  pawbol('E.4096/125', 'SPLIT', dist(1, 5, 125)),
+  pawbol('E.4096/160', 'SPLIT', dist(1, 5, 160)),
+  phoenix('PTFIX 10/6X4-NS35A BU', 'PTFIX', dist(1, 2, 32)),
+  phoenix('PTFIX 10/6X4-NS35A GY', 'PTFIX', dist(1, 2, 32)),
+  phoenix('PTFIX 10/6X4-NS35A GN', 'PTFIX', dist(1, 2, 32)),
+  phoenix('PTFIX 10/6X4-NS35 BU', 'PTFIX', dist(1, 2, 32)),
+  phoenix('PTFIX 10/6X4-NS35 GY', 'PTFIX', dist(1, 2, 32)),
+  phoenix('PTFIX 10/12X4-NS35A BU', 'PTFIX', dist(1, 3, 32)),
+  phoenix('PTFIX 6/18X2,5-NS35 BU', 'PTFIX', dist(1, 2, 24)),
+  phoenix('PTFIX 6/18X2,5-NS35 GY', 'PTFIX', dist(1, 2, 24)),
+  phoenix('TB-EE-DB 80/3+4', 'TB-EE-DB', dist(1, 2, 80)),
+  phoenix('TB-EE-DB 125/2+6', 'TB-EE-DB', dist(1, 2, 125)),
+  phoenix('TB-EE-DB 160/2+6', 'TB-EE-DB', dist(1, 2, 160)),
 ];
 
 export function findModel(modelId?: string) {

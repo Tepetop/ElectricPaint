@@ -109,6 +109,16 @@ function Imprint({ brand, width, label }: { brand: Brand; width: number; label: 
       </g>
     );
   }
+  if (brand === 'PAWBOL') {
+    return (
+      <text x={1.4} y={8.2} fontSize={3.2} fontWeight={700} fill="#1d4f91">PAWBOL</text>
+    );
+  }
+  if (brand === 'Phoenix Contact') {
+    return (
+      <text x={1.2} y={8} fontSize={width < 40 ? 2.3 : 2.8} fontWeight={700} fill="#e87722">PHOENIX</text>
+    );
+  }
   return (
     <g>
       <rect x={1.1} y={20.8} width={width - 2.2} height={1.2} fill="#566d7c" />
@@ -295,9 +305,98 @@ function SurgeProtector({ device: d, brand, series, paint }: FrontProps) {
   ));
 }
 
+function pawbolCover(modelId?: string) {
+  if (modelId?.includes('Ż-Z')) return { lid: '#d4de3a', hole: '#8aa31a', mark: 'PE', body: '#7dbe4a' };
+  if (modelId?.endsWith('/N')) return { lid: '#4aa3dc', hole: '#2b6ea8', mark: 'N', body: '#c5c9cc' };
+  if (modelId?.startsWith('E.4096')) return { lid: '#d7e6f5', hole: '#6f93b5', mark: '', body: '#eef1f3' };
+  return { lid: '#c5c9cc', hole: '#8b9196', mark: 'L', body: '#b7bcc0' };
+}
+
+function ptfixFill(modelId?: string) {
+  if (modelId?.includes(' BU')) return '#1f6fbf';
+  if (modelId?.includes(' GN')) return '#3d9a4a';
+  return '#9aa1a6';
+}
+
+function PawbolBlock({ device: d }: { device: DeviceItem }) {
+  const w = d.widthModules * MODULE_MM;
+  const cover = pawbolCover(d.modelId);
+  const cols = Math.max(2, Math.min(4, d.widthModules + 1));
+  const rows = d.modelId?.startsWith('E.4150') ? 2 : 3;
+  return (
+    <>
+      <rect x={.6} y={2} width={w - 1.2} height={81} rx={1.2} fill={cover.body} stroke="#8b9196" strokeWidth={.4} />
+      <rect x={1.4} y={11} width={w - 2.8} height={28} rx={1} fill={cover.lid} />
+      {Array.from({ length: rows * cols }, (_, i) => {
+        const col = i % cols;
+        const row = Math.floor(i / cols);
+        return (
+          <circle
+            key={i}
+            cx={((col + .5) * (w - 4)) / cols + 2}
+            cy={16 + row * 8.2}
+            r={2.15}
+            fill={cover.hole}
+          />
+        );
+      })}
+      <rect x={2.2} y={44} width={w - 4.4} height={22} rx={1} fill="#d5d8da" />
+      <rect x={4} y={48} width={(w - 10) / 2} height={14} rx={1.2} fill="#9aa1a6" />
+      <rect x={6 + (w - 10) / 2} y={48} width={(w - 10) / 2} height={14} rx={1.2} fill="#9aa1a6" />
+      <Imprint brand="PAWBOL" width={w} label="Blok" />
+      <text x={2} y={78} fontSize={3.1} fontWeight={700}>{d.currentA}A {cover.mark}</text>
+    </>
+  );
+}
+
+function PtfixBlock({ device: d }: { device: DeviceItem }) {
+  const w = d.widthModules * MODULE_MM;
+  const fill = ptfixFill(d.modelId);
+  const holes = d.modelId?.includes('12X4') ? 6 : d.modelId?.includes('18X') ? 8 : 4;
+  return (
+    <>
+      <rect x={.8} y={3} width={w - 1.6} height={79} rx={1.4} fill={fill} />
+      <Imprint brand="Phoenix Contact" width={w} label="Blok" />
+      {Array.from({ length: holes }, (_, i) => (
+        <g key={i}>
+          <rect x={3} y={14 + i * 7.2} width={w - 6} height={5.4} rx={.7} fill="#0f2744" opacity={.28} />
+          <circle cx={w / 2} cy={16.7 + i * 7.2} r={1.7} fill="#f4f7f8" />
+        </g>
+      ))}
+      <text x={w / 2} y={80} textAnchor="middle" fontSize={3} fontWeight={700} fill="#fff">{d.currentA}A</text>
+    </>
+  );
+}
+
+function TbEeDbBlock({ device: d, paint }: { device: DeviceItem; paint: Paint }) {
+  const w = d.widthModules * MODULE_MM;
+  return (
+    <>
+      <rect x={.7} y={3} width={w - 1.4} height={79} rx={1} fill="#4b5156" />
+      <Imprint brand="Phoenix Contact" width={w} label="Blok" />
+      {[18, 34, 50].map((y, row) => (
+        <g key={y}>
+          {Array.from({ length: row === 0 ? 2 : 3 }, (_, i) => (
+            <g key={i} transform={`translate(${(i + .5) * (w / (row === 0 ? 2 : 3))} ${y})`}>
+              <circle r={3.1} fill={paint('metal')} stroke="#2b3034" strokeWidth={.3} />
+              <path d="M-1.6 0H1.6 M0-1.6V1.6" stroke="#2b3034" strokeWidth={.45} />
+            </g>
+          ))}
+        </g>
+      ))}
+      <text x={w / 2} y={78} textAnchor="middle" fontSize={3.1} fontWeight={700} fill="#f3f4f4">{d.currentA}A</text>
+    </>
+  );
+}
+
 function DistributionBlock({ device: d, paint, brand, series }: FrontProps) {
   const w = d.widthModules * MODULE_MM;
   const se = brand === 'Schneider Electric';
+  if (brand === 'PAWBOL') return <PawbolBlock device={d} />;
+  if (brand === 'Phoenix Contact' && d.modelId?.startsWith('PTFIX')) return <PtfixBlock device={d} />;
+  if (brand === 'Phoenix Contact') return <TbEeDbBlock device={d} paint={paint} />;
+  const poles = d.poles ?? 4;
+  const rating = `${poles}P ${d.currentA}A`;
   return (
     <>
       {brand ? (
@@ -306,11 +405,11 @@ function DistributionBlock({ device: d, paint, brand, series }: FrontProps) {
           <rect x={.4} y={19} width={w - .8} height={47} rx={1} fill={se ? paint('lever') : paint('face')} />
           <Imprint brand={brand} width={w} label="Blok" />
           <g fill={se ? 'white' : ink}>
-            <text x={3} y={33} fontSize={4}>{series} {d.modelId}</text>
-            <text x={3} y={42} fontSize={5} fontWeight={700}>4P {d.currentA}A</text>
+            <text x={3} y={33} fontSize={w < 50 ? 2.6 : 4}>{series} {d.modelId}</text>
+            <text x={3} y={42} fontSize={5} fontWeight={700}>{rating}</text>
             <path d={`M3 46H${w - 3} M3 55H${w - 3} M3 61H${w - 3}`} stroke="currentColor" color={se ? 'white' : ink} strokeWidth={.35} />
           </g>
-          <rect x={w - 45} y={31} width={40} height={12} fill="#fff" stroke="#92979d" strokeWidth={.4} />
+          {w >= 50 && <rect x={w - 45} y={31} width={40} height={12} fill="#fff" stroke="#92979d" strokeWidth={.4} />}
         </>
       ) : (
         <>
