@@ -154,3 +154,26 @@ export function hitTestSlot(
   }
   return null;
 }
+
+export function hitTestEmptyModule(
+  project: BoardProject,
+  layout: BoardLayout,
+  xMm: number,
+  yMm: number,
+): { row: number; startModule: number } | null {
+  const localX = xMm - ENCLOSURE_PAD_MM;
+  if (localX < 0 || localX >= project.modulesPerRow * MODULE_MM) return null;
+  const startModule = Math.floor(localX / MODULE_MM);
+  if (startModule < 0 || startModule >= project.modulesPerRow) return null;
+
+  for (let row = 0; row < project.rows; row++) {
+    const top = layout.labelY(row);
+    const bottom = layout.deviceY(row) + DEVICE_HEIGHT_MM + ROW_GAP_MM / 2;
+    if (yMm < top || yMm > bottom) continue;
+    const occupied = project.devices.some(
+      (d) => d.row === row && startModule >= d.startModule && startModule < d.startModule + d.widthModules,
+    );
+    return occupied ? null : { row, startModule };
+  }
+  return null;
+}

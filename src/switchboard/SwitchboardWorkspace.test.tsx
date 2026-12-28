@@ -1,7 +1,14 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
-import { boardSizePx, fitBoardView } from "./board/geometry";
+import {
+  boardSizePx,
+  computeLayout,
+  DEVICE_HEIGHT_MM,
+  fitBoardView,
+  MODULE_MM,
+  PX_PER_MM,
+} from "./board/geometry";
 import { SwitchboardWorkspace } from "./SwitchboardWorkspace";
 import { dispatchBoard, getBoardState, resetBoardForTests } from "./state/boardStore";
 
@@ -23,6 +30,44 @@ function mockBoardViewport(width: number, height: number) {
   });
 }
 
+function mockBoardSvg(container: HTMLElement) {
+  const state = getBoardState();
+  const svg = container.querySelector(".board-svg") as SVGSVGElement;
+  const size = boardSizePx(state.history.present);
+  svg.getBoundingClientRect = () =>
+    ({
+      left: state.pan.x,
+      top: state.pan.y,
+      width: size.width * state.scale,
+      height: size.height * state.scale,
+      right: state.pan.x + size.width * state.scale,
+      bottom: state.pan.y + size.height * state.scale,
+      x: state.pan.x,
+      y: state.pan.y,
+      toJSON() {
+        return {};
+      },
+    }) as DOMRect;
+  return svg;
+}
+
+function emptyModulePoint(row: number, startModule: number) {
+  const state = getBoardState();
+  const layout = computeLayout(state.history.present);
+  const xMm = layout.moduleX(startModule) + MODULE_MM / 2;
+  const yMm = layout.deviceY(row) + DEVICE_HEIGHT_MM / 2;
+  return {
+    clientX: state.pan.x + xMm * PX_PER_MM * state.scale,
+    clientY: state.pan.y + yMm * PX_PER_MM * state.scale,
+  };
+}
+
+function clickBoard(target: Element, point: { clientX: number; clientY: number }) {
+  const init = { bubbles: true, cancelable: true, button: 0, ...point };
+  fireEvent(target, new MouseEvent("pointerdown", init));
+  fireEvent(target, new MouseEvent("pointerup", init));
+}
+
 describe("SwitchboardWorkspace", () => {
   afterEach(() => {
     cleanup();
@@ -31,20 +76,45 @@ describe("SwitchboardWorkspace", () => {
     if (clientHeightDesc) Object.defineProperty(HTMLElement.prototype, "clientHeight", clientHeightDesc);
   });
 
-  it("pokazuje producenta od razu po otwarciu rozdzielnicy", () => {
+  it("pokazuje samą rozdzielnicę bez katalogu i filtrów", () => {
     render(<SwitchboardWorkspace active />);
-    expect(screen.getByRole("combobox", { name: "Producent" })).toHaveValue("Schneider Electric");
-    expect(screen.getByRole("combobox", { name: "Model" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Hager" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Schneider Electric" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Katalog" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Wybór aparatu" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Producent" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Właściwości" })).toBeNull();
   });
 
-  it("pokazuje katalog i pozwala edytować opis zaznaczonego aparatu", async () => {
+  it("otwiera filtry po kliknięciu pustej szyny i wstawia wybrany aparat", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<SwitchboardWorkspace active />);
+    const svg = mockBoardSvg(container);
+    clickBoard(svg, emptyModulePoint(0, 0));
+
+    expect(screen.getByRole("heading", { name: "Wybór aparatu" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Kategoria urządzenia" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Producent" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Nazwa, seria, model" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Załaduj więcej" })).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "Kategoria urządzenia" }), "mcb");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Producent" }), "Hager");
+    await user.type(screen.getByRole("textbox", { name: "Nazwa, seria, model" }), "B16 1p");
+    await user.click(screen.getByRole("button", { name: /MBN116E/ }));
+
+    const device = getBoardState().history.present.devices[0]!;
+    expect(device.modelId).toBe("MBN116E");
+    expect(device.row).toBe(0);
+    expect(device.startModule).toBe(0);
+    expect(screen.getByRole("heading", { name: "Wyłącznik nadprądowy" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Wybór aparatu" })).toBeNull();
+  });
+
+  it("pokazuje właściwości i pozwala edytować opis zaznaczonego aparatu", async () => {
     const user = userEvent.setup();
     dispatchBoard({ type: "ADD_DEVICE", kind: "mcb", row: 0, startModule: 0 });
     render(<SwitchboardWorkspace active />);
 
-    expect(screen.getByRole("button", { name: /MCB/ })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Katalog" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Wyłącznik nadprądowy" })).toBeInTheDocument();
 
     const label = screen.getByRole("textbox", { name: "Opis obwodu" });

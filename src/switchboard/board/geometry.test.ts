@@ -1,12 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { emptyProject } from "../model/catalog";
 import {
+  DEVICE_HEIGHT_MM,
   MAX_BOARD_SCALE,
   MIN_BOARD_SCALE,
+  MODULE_MM,
   PX_PER_MM,
   boardSizePx,
   computeLayout,
   fitBoardView,
+  hitTestEmptyModule,
   zoomAtPoint,
 } from "./geometry";
 
@@ -66,5 +69,33 @@ describe("zoomAtPoint", () => {
     const nextPan = zoomAtPoint(pan, scale, nextScale, point);
     expect(nextPan.x + world.x * nextScale).toBeCloseTo(point.x);
     expect(nextPan.y + world.y * nextScale).toBeCloseTo(point.y);
+  });
+});
+
+describe("hitTestEmptyModule", () => {
+  it("zwraca pusty moduł pod kursorem i pomija zajęte oraz obszar poza szyną", () => {
+    const project = emptyProject();
+    project.devices = [{
+      id: "d1",
+      kind: "mcb",
+      row: 0,
+      startModule: 0,
+      widthModules: 2,
+      label: "",
+    }];
+    const layout = computeLayout(project);
+    const y = layout.deviceY(0) + DEVICE_HEIGHT_MM / 2;
+
+    expect(hitTestEmptyModule(project, layout, layout.moduleX(0) + MODULE_MM / 2, y)).toBeNull();
+    expect(hitTestEmptyModule(project, layout, layout.moduleX(2) + MODULE_MM / 2, y)).toEqual({
+      row: 0,
+      startModule: 2,
+    });
+    expect(hitTestEmptyModule(project, layout, layout.moduleX(0) + MODULE_MM / 2, layout.deviceY(1) + DEVICE_HEIGHT_MM / 2)).toEqual({
+      row: 1,
+      startModule: 0,
+    });
+    expect(hitTestEmptyModule(project, layout, 0, y)).toBeNull();
+    expect(hitTestEmptyModule(project, layout, layout.moduleX(0), layout.legendStartY + 4)).toBeNull();
   });
 });

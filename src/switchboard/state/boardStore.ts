@@ -1,14 +1,13 @@
 import { useSyncExternalStore } from "react";
 import { createInitialState, reduceHistory, type ProjectAction, type ResizeBlock } from "../model/reducer";
 import { bootProject, saveToStorage } from "../model/storage";
-import type { BoardProject, DeviceKind, ExportTheme, HistoryState } from "../model/types";
+import type { BoardProject, ExportTheme, HistoryState } from "../model/types";
 
 export type BoardUiState = {
   history: HistoryState;
   scale: number;
   pan: { x: number; y: number };
   needsFit: boolean;
-  pending: { kind: DeviceKind; modelId?: string } | null;
   exportTheme: ExportTheme;
   filePath: string | null;
   dirty: boolean;
@@ -23,7 +22,6 @@ let state: BoardUiState = {
   scale: 1,
   pan: { x: 40, y: 40 },
   needsFit: true,
-  pending: null,
   exportTheme: "print",
   filePath: null,
   dirty: false,
@@ -95,10 +93,6 @@ export function setBoardView(view: { scale: number; pan: { x: number; y: number 
   setState({ scale: view.scale, pan: view.pan, needsFit: false });
 }
 
-export function setPending(pending: BoardUiState["pending"]) {
-  setState({ pending });
-}
-
 export function setExportTheme(exportTheme: ExportTheme) {
   setState({ exportTheme });
 }
@@ -116,7 +110,6 @@ export function loadBoardProject(project: BoardProject, filePath: string | null)
   persistAutosave(project);
   setState({
     history,
-    pending: null,
     filePath,
     dirty: false,
     editRevision: 0,
@@ -130,7 +123,6 @@ export function newBoardProject() {
   persistAutosave(history.present);
   setState({
     history,
-    pending: null,
     filePath: null,
     dirty: false,
     editRevision: 0,
@@ -145,7 +137,6 @@ export function resetBoardForTests() {
     scale: 1,
     pan: { x: 40, y: 40 },
     needsFit: true,
-    pending: null,
     exportTheme: "print",
     filePath: null,
     dirty: false,

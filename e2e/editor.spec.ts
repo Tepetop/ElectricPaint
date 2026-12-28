@@ -1,6 +1,12 @@
 import { expect, test, type Download, type Page } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
+import {
+  DEVICE_HEIGHT_MM,
+  MODULE_MM,
+  PX_PER_MM,
+  computeLayout,
+} from "../src/switchboard/board/geometry";
 
 test("import, symbole, grupa, trasa, warstwy i eksport", async ({ page }) => {
   await page.goto("/");
@@ -204,6 +210,15 @@ async function scaledBoardPoint(page: Page, x: number, y: number) {
   return { x: x * scale, y: y * scale };
 }
 
+async function clickEmptyModule(page: Page, row: number, startModule: number) {
+  const project = await page.evaluate(() => window.__sb!.getState().history.present);
+  const layout = computeLayout(project);
+  const xPx = (layout.moduleX(startModule) + MODULE_MM / 2) * PX_PER_MM;
+  const yPx = (layout.deviceY(row) + DEVICE_HEIGHT_MM / 2) * PX_PER_MM;
+  const board = page.getByTestId("switchboard-workspace").locator(".board-svg");
+  await board.click({ position: await scaledBoardPoint(page, xPx, yPx) });
+}
+
 test("moduł projektowania rozdzielnicy i powrót do rzutów", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Nowy projekt" }).click();
@@ -216,7 +231,8 @@ test("moduł projektowania rozdzielnicy i powrót do rzutów", async ({ page }) 
   await page.getByRole("button", { name: "Projektowanie rozdzielnicy" }).click();
   await expect(page.getByTestId("switchboard-workspace")).toBeVisible();
   await waitForBoardFit(page);
-  await expect(page.getByText("Katalog")).toBeVisible();
+  await expect(page.getByText("Katalog")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Wybór aparatu" })).toHaveCount(0);
 
   await page.evaluate(() => {
     window.__sb!.dispatch({ type: "ADD_DEVICE", kind: "mcb", row: 0, startModule: 0 });
@@ -239,24 +255,18 @@ test("wybór modelu RCD przed wstawieniem i po nim, zapis oraz eksport", async (
   await waitForBoardFit(page);
   const workspace = page.getByTestId("switchboard-workspace");
   const board = workspace.locator(".board-svg");
+  await clickEmptyModule(page, 0, 0);
+  await expect(workspace.getByRole("heading", { name: "Wybór aparatu" })).toBeVisible();
+  await workspace.getByRole("combobox", { name: "Kategoria urządzenia" }).selectOption("rcd");
+  await workspace.getByRole("combobox", { name: "Producent" }).selectOption("Hager");
+  await workspace.getByRole("textbox", { name: "Nazwa, seria, model" }).fill("CDA440J");
+  await workspace.getByRole("button", { name: /CDA440J/ }).click();
+  await expect(board.locator('[data-model="CDA440J"]')).toBeVisible();
+  expect(await page.evaluate(() => window.__sb!.getState().history.present.devices[0].startModule)).toBe(0);
   const manufacturer = workspace.getByRole("combobox", { name: "Producent" });
   const model = workspace.getByRole("combobox", { name: "Model" });
-  const rcd = workspace.getByRole("button", { name: /RCD/ });
-  await rcd.click();
-  await expect(manufacturer).toHaveValue("Schneider Electric");
-  await manufacturer.selectOption("Hager");
-  await model.selectOption("CDA440J");
-  await board.hover({ position: await scaledBoardPoint(page, 115, 145) });
-  await expect(board.locator('[data-model="CDA440J"]')).toBeVisible();
-  await board.hover({ position: await scaledBoardPoint(page, 5, 145) });
-  await expect(board.locator('[data-model="CDA440J"]')).toHaveCount(0);
-  await board.click({ position: await scaledBoardPoint(page, 115, 145) });
-  await expect(board.locator('[data-model="CDA440J"]')).toBeVisible();
-  await expect(rcd).toHaveAttribute("aria-pressed", "false");
   await expect(manufacturer).toHaveValue("Hager");
   await expect(model).toHaveValue("CDA440J");
-  await board.click({ position: await scaledBoardPoint(page, 185, 145) });
-  expect(await page.evaluate(() => window.__sb!.getState().history.present.devices[0].startModule)).toBe(0);
   await workspace.getByRole("textbox", { name: "Opis obwodu" }).fill("Piętro");
   await manufacturer.selectOption("Schneider Electric");
   await model.selectOption("A9Z21263");

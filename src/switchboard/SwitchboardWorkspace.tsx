@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { isTauri } from "../services/desktop";
 import { Board } from "./board/Board";
 import { zoomAtPoint } from "./board/geometry";
-import { createDevice } from "./model/catalog";
-import { findFirstFreeSlot } from "./model/rules";
 import type { ResizeBlock } from "./model/reducer";
+import type { PickerItem } from "./model/picker";
 import {
   createNewBoardProject,
   exportBoardPng,
@@ -18,11 +17,10 @@ import {
   setBoardPan,
   setBoardView,
   setExportTheme,
-  setPending,
   useBoard,
 } from "./state/boardStore";
+import { DevicePicker } from "./ui/DevicePicker";
 import { Inspector } from "./ui/Inspector";
-import { Palette } from "./ui/Palette";
 import { TopBar } from "./ui/TopBar";
 import "./switchboard.css";
 
@@ -30,20 +28,19 @@ type Props = {
   active: boolean;
 };
 
+type PlaceSlot = { row: number; startModule: number };
+
 export function SwitchboardWorkspace({ active }: Props) {
   const history = useBoard((s) => s.history);
   const scale = useBoard((s) => s.scale);
   const pan = useBoard((s) => s.pan);
   const needsFit = useBoard((s) => s.needsFit);
-  const pending = useBoard((s) => s.pending);
-  const preview = useMemo(() => pending
-    ? createDevice(pending.kind, history.present.supply, 0, 0, "__preview", pending.modelId)
-    : null, [pending, history.present.supply]);
   const exportTheme = useBoard((s) => s.exportTheme);
   const dirty = useBoard((s) => s.dirty);
   const filePath = useBoard((s) => s.filePath);
   const [resizeBlock, setResizeBlock] = useState<ResizeBlock | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  const [placeSlot, setPlaceSlot] = useState<PlaceSlot | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const showToast = useCallback((msg: string) => {
@@ -71,11 +68,24 @@ export function SwitchboardWorkspace({ active }: Props) {
   }, []);
 
   useEffect(() => {
+    if (history.selectedId) setPlaceSlot(null);
+  }, [history.selectedId]);
+
+  useEffect(() => {
+    setPlaceSlot(null);
+  }, [history.present]);
+
+  useEffect(() => {
     if (!active) return;
     const onKey = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
       const typing = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
 
+      if (e.key === "Escape") {
+        setPlaceSlot(null);
+        dispatchBoard({ type: "SELECT", id: null });
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) {
         e.preventDefault();
         dispatchBoard({ type: "UNDO" });
@@ -136,8 +146,23 @@ export function SwitchboardWorkspace({ active }: Props) {
       return;
     }
     createNewBoardProject();
-    setPending(null);
+    setPlaceSlot(null);
   };
+
+  const onPick = (item: PickerItem) => {
+    if (!placeSlot) return;
+    dispatchBoard({
+      type: "ADD_DEVICE",
+      kind: item.kind,
+      modelId: item.modelId,
+      row: placeSlot.row,
+      startModule: placeSlot.startModule,
+    });
+  };
+
+  const showPicker = placeSlot !== null && !history.selectedId;
+  const showInspector = !!history.selectedId;
+  const showSide = showPicker || showInspector;
 
   return (
     <div className="sb-workspace" hidden={!active} data-testid="switchboard-workspace">
@@ -191,16 +216,7 @@ export function SwitchboardWorkspace({ active }: Props) {
         filePath={filePath}
       />
 
-      <div className="sb-workspace-body">
-        <Palette
-          activeKind={pending?.kind ?? null}
-          modelId={pending?.modelId}
-          supply={history.present.supply}
-          showModel={!history.selectedId || pending !== null}
-          canFit={(width) => !!findFirstFreeSlot(history.present, width)}
-          onPick={(kind) => setPending({ kind })}
-          onModel={(kind, modelId) => setPending({ kind, modelId })}
-        />
+      <div className={showSide ? "sb-workspace-body has-side" : "sb-workspace-body"}>
         <Board
           active={active}
           history={history}
@@ -210,16 +226,25 @@ export function SwitchboardWorkspace({ active }: Props) {
           needsFit={needsFit}
           onViewChange={setBoardView}
           onPanChange={setBoardPan}
-          pending={preview}
-          onCancelPending={() => setPending(null)}
+          onEmptySlot={(slot) => {
+            dispatchBoard({ type: "SELECT", id: null });
+            setPlaceSlot(slot);
+          }}
+          onBackgroundClick={() => {
+            dispatchBoard({ type: "SELECT", id: null });
+            setPlaceSlot(null);
+          }}
         />
-        <Inspector
-          project={history.present}
-          selectedId={history.selectedId}
-          pending={preview}
-          onCancelPending={() => setPending(null)}
-          dispatch={dispatchBoard}
-        />
+        {showPicker && placeSlot ? (
+          <DevicePicker project={history.present} slot={placeSlot} onPick={onPick} />
+        ) : null}
+        {showInspector ? (
+          <Inspector
+            project={history.present}
+            selectedId={history.selectedId}
+            dispatch={dispatchBoard}
+          />
+        ) : null}
       </div>
 
       <input
