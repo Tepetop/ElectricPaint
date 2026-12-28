@@ -1,6 +1,6 @@
 import {
   useCallback,
-  useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -8,26 +8,40 @@ import {
 } from "react";
 import type { ProjectAction } from "../model/reducer";
 import { canPlace } from "../model/rules";
-import type { DeviceItem, HistoryState } from "../model/types";
-import { MODULE_MM, PX_PER_MM, computeLayout, hitTestSlot } from "./geometry";
+import type { HistoryState } from "../model/types";
+import {
+  MODULE_MM,
+  PX_PER_MM,
+  boardSizePx,
+  clampBoardScale,
+  computeLayout,
+  fitBoardView,
+  hitTestEmptyModule,
+  hitTestSlot,
+  zoomAtPoint,
+} from "./geometry";
 import { BoardScene, type GhostPreview } from "./BoardScene";
 import { DARK_THEME } from "./theme";
 
 interface BoardProps {
+  active: boolean;
   history: HistoryState;
   dispatch: (action: ProjectAction) => void;
   scale: number;
-  onScaleChange: (s: number) => void;
   pan: { x: number; y: number };
+  needsFit: boolean;
+  onViewChange: (view: { scale: number; pan: { x: number; y: number } }) => void;
   onPanChange: (pan: { x: number; y: number }) => void;
-  pending: DeviceItem | null;
-  onCancelPending: () => void;
+  onEmptySlot: (slot: { row: number; startModule: number }) => void;
+  onBackgroundClick: () => void;
 }
 
 type DragMode =
   | { type: "pan"; lastX: number; lastY: number }
-  | { type: "move"; id: string; widthModules: number; offset: number }
-  | { type: "place"; device: DeviceItem; widthModules: number };
+  | { type: "pendingPan"; startX: number; startY: number; deselect: boolean }
+  | { type: "move"; id: string; widthModules: number; offset: number };
+
+const CLICK_PX = 4;
 
 function pointerToMm(
   e: { clientX: number; clientY: number },
@@ -42,14 +56,16 @@ function pointerToMm(
 }
 
 export function Board({
+  active,
   history,
   dispatch,
   scale,
-  onScaleChange,
   pan,
+  needsFit,
+  onViewChange,
   onPanChange,
-  pending,
-  onCancelPending,
+  onEmptySlot,
+  onBackgroundClick,
 }: BoardProps) {
   const project = history.present;
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -57,22 +73,24 @@ export function Board({
   const [drag, setDrag] = useState<DragMode | null>(null);
   const layout = computeLayout(project);
 
-  useEffect(() => {
-    setGhost(null);
-    setDrag(pending ? { type: "place", device: pending, widthModules: pending.widthModules } : null);
-  }, [pending]);
+  useLayoutEffect(() => {
+    if (!active || !needsFit) return;
+    const el = wrapRef.current;
+    if (!el) return;
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && drag?.type === "place") {
-        setDrag(null);
-        setGhost(null);
-        onCancelPending();
-      }
+    const applyFit = () => {
+      const view = fitBoardView(
+        { width: el.clientWidth, height: el.clientHeight },
+        boardSizePx(project),
+      );
+      if (view) onViewChange(view);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [drag, onCancelPending]);
+
+    applyFit();
+    const observer = new ResizeObserver(applyFit);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [active, needsFit, onViewChange, project]);
 
   const getSvg = useCallback(
     () => wrapRef.current?.querySelector("svg.board-svg") as SVGSVGElement | null,
@@ -82,31 +100,28 @@ export function Board({
   const computeGhost = useCallback(
     (
       e: { clientX: number; clientY: number },
-      mode: Exclude<DragMode, { type: "pan" }>,
+      mode: Extract<DragMode, { type: "move" }>,
     ): GhostPreview | null => {
       const svg = getSvg();
       if (!svg) return null;
       const { x, y } = pointerToMm(e, svg, scale);
-      const { widthModules } = mode;
-      const ignoreId = mode.type === "move" ? mode.id : undefined;
-      const slot = hitTestSlot(project, layout, mode.type === "move" ? x - mode.offset : x, y, widthModules);
+      const slot = hitTestSlot(project, layout, x - mode.offset, y, mode.widthModules);
       if (!slot) return null;
       const probe = {
-        id: ignoreId ?? "__ghost__",
+        id: mode.id,
         kind: "blank" as const,
         row: slot.row,
         startModule: slot.startModule,
-        widthModules,
+        widthModules: mode.widthModules,
         label: "",
       };
-      return { ...slot, widthModules, ok: canPlace(project, probe, ignoreId) };
+      return { ...slot, widthModules: mode.widthModules, ok: canPlace(project, probe, mode.id) };
     },
     [getSvg, layout, project, scale],
   );
 
   const onDevicePointerDown = (id: string, e: ReactPointerEvent) => {
     if (e.button !== 0) return;
-    if (drag?.type === "place") return;
     e.preventDefault();
     const device = project.devices.find((d) => d.id === id);
     const svg = getSvg();
@@ -119,18 +134,34 @@ export function Board({
   };
 
   const onBackgroundPointerDown = (e: ReactPointerEvent) => {
-    if (drag?.type === "place") return;
-    if (e.button === 0 && !e.altKey) {
-      dispatch({ type: "SELECT", id: null });
-    }
-    if (e.button === 0 || e.button === 1) {
+    if (e.button === 1) {
       e.preventDefault();
       setDrag({ type: "pan", lastX: e.clientX, lastY: e.clientY });
+      return;
     }
+    if (e.button !== 0) return;
+    e.preventDefault();
+    if (e.altKey) {
+      setDrag({ type: "pan", lastX: e.clientX, lastY: e.clientY });
+      return;
+    }
+    setDrag({ type: "pendingPan", startX: e.clientX, startY: e.clientY, deselect: true });
   };
 
   const onPointerMove = (e: ReactPointerEvent) => {
     if (!drag) return;
+    if (drag.type === "pendingPan") {
+      const dx = e.clientX - drag.startX;
+      const dy = e.clientY - drag.startY;
+      if (dx * dx + dy * dy < CLICK_PX * CLICK_PX) return;
+      if (drag.deselect) dispatch({ type: "SELECT", id: null });
+      onPanChange({
+        x: pan.x + dx,
+        y: pan.y + dy,
+      });
+      setDrag({ type: "pan", lastX: e.clientX, lastY: e.clientY });
+      return;
+    }
     if (drag.type === "pan") {
       onPanChange({
         x: pan.x + (e.clientX - drag.lastX),
@@ -144,6 +175,19 @@ export function Board({
 
   const onPointerUp = (e: ReactPointerEvent) => {
     if (!drag) return;
+    if (drag.type === "pendingPan") {
+      const svg = getSvg();
+      setDrag(null);
+      if (!svg) {
+        onBackgroundClick();
+        return;
+      }
+      const { x, y } = pointerToMm(e, svg, scale);
+      const slot = hitTestEmptyModule(project, layout, x, y);
+      if (slot) onEmptySlot(slot);
+      else onBackgroundClick();
+      return;
+    }
     if (drag.type === "pan") {
       setDrag(null);
       return;
@@ -151,29 +195,15 @@ export function Board({
 
     const g = computeGhost(e, drag);
     if (g?.ok) {
-      if (drag.type === "move") {
-        const device = project.devices.find(d => d.id === drag.id);
-        if (device && (device.row !== g.row || device.startModule !== g.startModule)) {
-          dispatch({
-            type: "MOVE_DEVICE",
-            id: drag.id,
-            row: g.row,
-            startModule: g.startModule,
-          });
-        }
-      } else {
+      const device = project.devices.find(d => d.id === drag.id);
+      if (device && (device.row !== g.row || device.startModule !== g.startModule)) {
         dispatch({
-          type: "ADD_DEVICE",
-          kind: drag.device.kind,
-          modelId: drag.device.modelId,
+          type: "MOVE_DEVICE",
+          id: drag.id,
           row: g.row,
           startModule: g.startModule,
         });
-        onCancelPending();
       }
-    } else if (drag.type === "place") {
-      setGhost(g);
-      return;
     }
 
     setDrag(null);
@@ -182,8 +212,17 @@ export function Board({
 
   const onWheel = (e: ReactWheelEvent) => {
     e.preventDefault();
+    const el = wrapRef.current;
+    if (!el) return;
     const factor = e.deltaY < 0 ? 1.08 : 1 / 1.08;
-    onScaleChange(Math.min(3, Math.max(0.35, +(scale * factor).toFixed(3))));
+    const nextScale = clampBoardScale(+(scale * factor).toFixed(3));
+    if (nextScale === scale) return;
+    const rect = el.getBoundingClientRect();
+    const point = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    onViewChange({
+      scale: nextScale,
+      pan: zoomAtPoint(pan, scale, nextScale, point),
+    });
   };
 
   return (
@@ -208,16 +247,13 @@ export function Board({
           theme={DARK_THEME}
           selectedId={history.selectedId}
           ghost={ghost}
-          pending={pending}
           interactive
           onDevicePointerDown={onDevicePointerDown}
           onBackgroundPointerDown={onBackgroundPointerDown}
         />
       </div>
       <div className="sb-board-hint">
-        {drag?.type === "place"
-          ? "Kliknij na szynę, aby położyć aparat · Esc anuluje"
-          : "Kółko = zoom · przeciągnij tło = pan"}
+        Kółko = zoom · przeciągnij tło = pan · kliknij pustą szynę, aby dodać aparat
       </div>
     </div>
   );

@@ -1,13 +1,13 @@
 import { useSyncExternalStore } from "react";
 import { createInitialState, reduceHistory, type ProjectAction, type ResizeBlock } from "../model/reducer";
 import { bootProject, saveToStorage } from "../model/storage";
-import type { BoardProject, DeviceKind, ExportTheme, HistoryState } from "../model/types";
+import type { BoardProject, ExportTheme, HistoryState } from "../model/types";
 
 export type BoardUiState = {
   history: HistoryState;
   scale: number;
   pan: { x: number; y: number };
-  pending: { kind: DeviceKind; modelId?: string } | null;
+  needsFit: boolean;
   exportTheme: ExportTheme;
   filePath: string | null;
   dirty: boolean;
@@ -21,7 +21,7 @@ let state: BoardUiState = {
   history: createInitialState(bootProject()),
   scale: 1,
   pan: { x: 40, y: 40 },
-  pending: null,
+  needsFit: true,
   exportTheme: "print",
   filePath: null,
   dirty: false,
@@ -82,15 +82,15 @@ export function dispatchBoard(action: ProjectAction): ResizeBlock | null {
 }
 
 export function setBoardScale(scale: number) {
-  setState({ scale });
+  setState({ scale, needsFit: false });
 }
 
 export function setBoardPan(pan: { x: number; y: number }) {
-  setState({ pan });
+  setState({ pan, needsFit: false });
 }
 
-export function setPending(pending: BoardUiState["pending"]) {
-  setState({ pending });
+export function setBoardView(view: { scale: number; pan: { x: number; y: number } }) {
+  setState({ scale: view.scale, pan: view.pan, needsFit: false });
 }
 
 export function setExportTheme(exportTheme: ExportTheme) {
@@ -110,11 +110,11 @@ export function loadBoardProject(project: BoardProject, filePath: string | null)
   persistAutosave(project);
   setState({
     history,
-    pending: null,
     filePath,
     dirty: false,
     editRevision: 0,
     savedRevision: 0,
+    needsFit: true,
   });
 }
 
@@ -123,11 +123,11 @@ export function newBoardProject() {
   persistAutosave(history.present);
   setState({
     history,
-    pending: null,
     filePath: null,
     dirty: false,
     editRevision: 0,
     savedRevision: 0,
+    needsFit: true,
   });
 }
 
@@ -136,7 +136,7 @@ export function resetBoardForTests() {
     history: createInitialState(),
     scale: 1,
     pan: { x: 40, y: 40 },
-    pending: null,
+    needsFit: true,
     exportTheme: "print",
     filePath: null,
     dirty: false,

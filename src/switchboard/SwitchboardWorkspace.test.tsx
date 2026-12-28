@@ -1,28 +1,120 @@
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
+import {
+  boardSizePx,
+  computeLayout,
+  DEVICE_HEIGHT_MM,
+  fitBoardView,
+  MODULE_MM,
+  PX_PER_MM,
+} from "./board/geometry";
 import { SwitchboardWorkspace } from "./SwitchboardWorkspace";
 import { dispatchBoard, getBoardState, resetBoardForTests } from "./state/boardStore";
+
+const clientWidthDesc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientWidth");
+const clientHeightDesc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "clientHeight");
+
+function mockBoardViewport(width: number, height: number) {
+  Object.defineProperty(HTMLElement.prototype, "clientWidth", {
+    configurable: true,
+    get() {
+      return (this as HTMLElement).classList.contains("sb-board-viewport") ? width : 0;
+    },
+  });
+  Object.defineProperty(HTMLElement.prototype, "clientHeight", {
+    configurable: true,
+    get() {
+      return (this as HTMLElement).classList.contains("sb-board-viewport") ? height : 0;
+    },
+  });
+}
+
+function mockBoardSvg(container: HTMLElement) {
+  const state = getBoardState();
+  const svg = container.querySelector(".board-svg") as SVGSVGElement;
+  const size = boardSizePx(state.history.present);
+  svg.getBoundingClientRect = () =>
+    ({
+      left: state.pan.x,
+      top: state.pan.y,
+      width: size.width * state.scale,
+      height: size.height * state.scale,
+      right: state.pan.x + size.width * state.scale,
+      bottom: state.pan.y + size.height * state.scale,
+      x: state.pan.x,
+      y: state.pan.y,
+      toJSON() {
+        return {};
+      },
+    }) as DOMRect;
+  return svg;
+}
+
+function emptyModulePoint(row: number, startModule: number) {
+  const state = getBoardState();
+  const layout = computeLayout(state.history.present);
+  const xMm = layout.moduleX(startModule) + MODULE_MM / 2;
+  const yMm = layout.deviceY(row) + DEVICE_HEIGHT_MM / 2;
+  return {
+    clientX: state.pan.x + xMm * PX_PER_MM * state.scale,
+    clientY: state.pan.y + yMm * PX_PER_MM * state.scale,
+  };
+}
+
+function clickBoard(target: Element, point: { clientX: number; clientY: number }) {
+  const init = { bubbles: true, cancelable: true, button: 0, ...point };
+  fireEvent(target, new MouseEvent("pointerdown", init));
+  fireEvent(target, new MouseEvent("pointerup", init));
+}
 
 describe("SwitchboardWorkspace", () => {
   afterEach(() => {
     cleanup();
     resetBoardForTests();
+    if (clientWidthDesc) Object.defineProperty(HTMLElement.prototype, "clientWidth", clientWidthDesc);
+    if (clientHeightDesc) Object.defineProperty(HTMLElement.prototype, "clientHeight", clientHeightDesc);
   });
 
-  it("pokazuje producenta od razu po otwarciu rozdzielnicy", () => {
+  it("pokazuje samą rozdzielnicę bez katalogu i filtrów", () => {
     render(<SwitchboardWorkspace active />);
-    expect(screen.getByRole("combobox", { name: "Producent" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Hager" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Schneider Electric" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Katalog" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Wybór aparatu" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Producent" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Właściwości" })).toBeNull();
   });
 
-  it("pokazuje katalog i pozwala edytować opis zaznaczonego aparatu", async () => {
+  it("otwiera filtry po kliknięciu pustej szyny i wstawia wybrany aparat", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<SwitchboardWorkspace active />);
+    const svg = mockBoardSvg(container);
+    clickBoard(svg, emptyModulePoint(0, 0));
+
+    expect(screen.getByRole("heading", { name: "Wybór aparatu" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Kategoria urządzenia" })).toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Producent" })).toBeInTheDocument();
+    expect(screen.getByRole("textbox", { name: "Nazwa, seria, model" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Załaduj więcej" })).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByRole("combobox", { name: "Kategoria urządzenia" }), "mcb");
+    await user.selectOptions(screen.getByRole("combobox", { name: "Producent" }), "Hager");
+    await user.type(screen.getByRole("textbox", { name: "Nazwa, seria, model" }), "B16 1p");
+    await user.click(screen.getByRole("button", { name: /MBN116E/ }));
+
+    const device = getBoardState().history.present.devices[0]!;
+    expect(device.modelId).toBe("MBN116E");
+    expect(device.row).toBe(0);
+    expect(device.startModule).toBe(0);
+    expect(screen.getByRole("heading", { name: "Wyłącznik nadprądowy" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Wybór aparatu" })).toBeNull();
+  });
+
+  it("pokazuje właściwości i pozwala edytować opis zaznaczonego aparatu", async () => {
     const user = userEvent.setup();
     dispatchBoard({ type: "ADD_DEVICE", kind: "mcb", row: 0, startModule: 0 });
     render(<SwitchboardWorkspace active />);
 
-    expect(screen.getByRole("button", { name: /MCB/ })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Katalog" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Wyłącznik nadprądowy" })).toBeInTheDocument();
 
     const label = screen.getByRole("textbox", { name: "Opis obwodu" });
@@ -54,5 +146,64 @@ describe("SwitchboardWorkspace", () => {
     await user.click(screen.getByRole("button", { name: /Odłącz model/ }));
     expect(screen.getByRole("combobox", { name: "Prąd" })).toHaveValue("63");
     expect(container.querySelector(".board-svg [data-model]")).toBeNull();
+  });
+
+  it("dopasowuje i centruje rozdzielnicę przy otwarciu", () => {
+    mockBoardViewport(800, 600);
+    render(<SwitchboardWorkspace active />);
+    const state = getBoardState();
+    const expected = fitBoardView({ width: 800, height: 600 }, boardSizePx(state.history.present));
+    expect(expected).not.toBeNull();
+    expect(state.needsFit).toBe(false);
+    expect(state.scale).toBeCloseTo(expected!.scale);
+    expect(state.pan.x).toBeCloseTo(expected!.pan.x);
+    expect(state.pan.y).toBeCloseTo(expected!.pan.y);
+  });
+
+  it("zachowuje widok po ukryciu i ponownym pokazaniu", () => {
+    mockBoardViewport(800, 600);
+    const { rerender } = render(<SwitchboardWorkspace active />);
+    const fitted = getBoardState();
+    rerender(<SwitchboardWorkspace active={false} />);
+    rerender(<SwitchboardWorkspace active />);
+    expect(getBoardState().scale).toBeCloseTo(fitted.scale);
+    expect(getBoardState().pan).toEqual(fitted.pan);
+    expect(getBoardState().needsFit).toBe(false);
+  });
+
+  it("przybliża kółkiem względem kursora", () => {
+    mockBoardViewport(800, 600);
+    const { container } = render(<SwitchboardWorkspace active />);
+    const viewport = container.querySelector(".sb-board-viewport") as HTMLElement;
+    viewport.getBoundingClientRect = () =>
+      ({
+        left: 10,
+        top: 20,
+        width: 800,
+        height: 600,
+        right: 810,
+        bottom: 620,
+        x: 10,
+        y: 20,
+        toJSON() {
+          return {};
+        },
+      }) as DOMRect;
+
+    const before = getBoardState();
+    const point = { x: 250, y: 180 };
+    const world = {
+      x: (point.x - before.pan.x) / before.scale,
+      y: (point.y - before.pan.y) / before.scale,
+    };
+    fireEvent.wheel(viewport, {
+      deltaY: -100,
+      clientX: 10 + point.x,
+      clientY: 20 + point.y,
+    });
+    const after = getBoardState();
+    expect(after.scale).toBeGreaterThan(before.scale);
+    expect(after.pan.x + world.x * after.scale).toBeCloseTo(point.x);
+    expect(after.pan.y + world.y * after.scale).toBeCloseTo(point.y);
   });
 });

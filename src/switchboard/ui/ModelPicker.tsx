@@ -14,7 +14,7 @@ interface ModelPickerProps {
 
 export function ModelPicker({ device, canFit, onChange }: ModelPickerProps) {
   const active = findModel(device.modelId);
-  const [manufacturer, setManufacturer] = useState<string>(active?.manufacturer ?? "");
+  const [manufacturer, setManufacturer] = useState<string>(active?.manufacturer ?? "Schneider Electric");
   const models = MODELS.filter(m => m.specs.kind === device.kind);
   const manufacturers = [...new Set(models.map(m => m.manufacturer))];
   const summary = deviceParamSummary(device);

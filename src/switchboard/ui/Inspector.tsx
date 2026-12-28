@@ -14,7 +14,7 @@ import {
   widthRange,
 } from "../model/catalog";
 import type { ProjectAction } from "../model/reducer";
-import { findFirstFreeSlot, placeWithNewWidth } from "../model/rules";
+import { placeWithNewWidth } from "../model/rules";
 import { ModelPicker } from "./ModelPicker";
 import type {
   BoardProject,
@@ -28,29 +28,13 @@ import type {
 interface InspectorProps {
   project: BoardProject;
   selectedId: string | null;
-  pending: DeviceItem | null;
-  onCancelPending: () => void;
   dispatch: (action: ProjectAction) => void;
 }
 
-export function Inspector({ project, selectedId, pending, onCancelPending, dispatch }: InspectorProps) {
+export function Inspector({ project, selectedId, dispatch }: InspectorProps) {
   const device = project.devices.find((d) => d.id === selectedId) ?? null;
 
-  if (pending || !device) {
-    return (
-      <aside className="sb-inspector">
-        <h2>{pending ? kindMeta(pending.kind).label : "Właściwości"}</h2>
-        <p className="sb-inspector-empty">
-          {pending
-            ? findFirstFreeSlot(project, pending.widthModules)
-              ? "Producent i model są w katalogu. Kliknij na szynie, aby wstawić aparat."
-              : "Brak wolnego miejsca na szynie."
-            : "Producent i model nowego aparatu są na górze listy po lewej."}
-        </p>
-        {pending ? <button type="button" onClick={onCancelPending}>Anuluj</button> : null}
-      </aside>
-    );
-  }
+  if (!device) return null;
 
   const meta = kindMeta(device.kind);
   const patch = (p: Partial<DeviceItem>) =>

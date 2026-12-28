@@ -10,6 +10,12 @@ export const LEGEND_ROW_MM = 6;
 export const LEGEND_GAP_MM = 8;
 export const LEGEND_HEADER_MM = 8;
 export const PX_PER_MM = 2.4;
+export const MIN_BOARD_SCALE = 0.35;
+export const MAX_BOARD_SCALE = 3;
+const FIT_MARGIN = 0.96;
+
+export type BoardPoint = { x: number; y: number };
+export type BoardSize = { width: number; height: number };
 
 export interface BoardLayout {
   enclosureWidthMm: number;
@@ -63,6 +69,51 @@ export function computeLayout(project: BoardProject): BoardLayout {
   };
 }
 
+export function clampBoardScale(scale: number): number {
+  return Math.min(MAX_BOARD_SCALE, Math.max(MIN_BOARD_SCALE, scale));
+}
+
+export function boardSizePx(project: BoardProject): BoardSize {
+  const layout = computeLayout(project);
+  return {
+    width: layout.totalWidthMm * PX_PER_MM,
+    height: layout.totalHeightMm * PX_PER_MM,
+  };
+}
+
+export function fitBoardView(
+  viewport: BoardSize,
+  board: BoardSize,
+): { scale: number; pan: BoardPoint } | null {
+  if (viewport.width < 10 || viewport.height < 10 || board.width <= 0 || board.height <= 0) {
+    return null;
+  }
+  const scale = clampBoardScale(
+    Math.min(viewport.width / board.width, viewport.height / board.height) * FIT_MARGIN,
+  );
+  return {
+    scale,
+    pan: {
+      x: (viewport.width - board.width * scale) / 2,
+      y: (viewport.height - board.height * scale) / 2,
+    },
+  };
+}
+
+export function zoomAtPoint(
+  pan: BoardPoint,
+  scale: number,
+  nextScale: number,
+  point: BoardPoint,
+): BoardPoint {
+  const worldX = (point.x - pan.x) / scale;
+  const worldY = (point.y - pan.y) / scale;
+  return {
+    x: point.x - worldX * nextScale,
+    y: point.y - worldY * nextScale,
+  };
+}
+
 export function clientToBoardMm(
   clientX: number,
   clientY: number,
@@ -100,6 +151,29 @@ export function hitTestSlot(
     start = Math.max(0, Math.min(project.modulesPerRow - widthModules, start));
     if (start + widthModules > project.modulesPerRow) return null;
     return { row, startModule: start };
+  }
+  return null;
+}
+
+export function hitTestEmptyModule(
+  project: BoardProject,
+  layout: BoardLayout,
+  xMm: number,
+  yMm: number,
+): { row: number; startModule: number } | null {
+  const localX = xMm - ENCLOSURE_PAD_MM;
+  if (localX < 0 || localX >= project.modulesPerRow * MODULE_MM) return null;
+  const startModule = Math.floor(localX / MODULE_MM);
+  if (startModule < 0 || startModule >= project.modulesPerRow) return null;
+
+  for (let row = 0; row < project.rows; row++) {
+    const top = layout.labelY(row);
+    const bottom = layout.deviceY(row) + DEVICE_HEIGHT_MM + ROW_GAP_MM / 2;
+    if (yMm < top || yMm > bottom) continue;
+    const occupied = project.devices.some(
+      (d) => d.row === row && startModule >= d.startModule && startModule < d.startModule + d.widthModules,
+    );
+    return occupied ? null : { row, startModule };
   }
   return null;
 }

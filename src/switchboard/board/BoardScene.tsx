@@ -29,7 +29,6 @@ interface BoardSceneProps {
   theme: BoardTheme;
   selectedId?: string | null;
   ghost?: GhostPreview | null;
-  pending?: DeviceItem | null;
   interactive?: boolean;
   onDevicePointerDown?: (id: string, e: ReactPointerEvent) => void;
   onBackgroundPointerDown?: (e: ReactPointerEvent) => void;
@@ -40,7 +39,6 @@ export function BoardScene({
   theme,
   selectedId = null,
   ghost = null,
-  pending,
   interactive = false,
   onDevicePointerDown,
   onBackgroundPointerDown,
@@ -96,12 +94,6 @@ export function BoardScene({
         />
       ))}
 
-      {ghost && pending && ghost.ok && (
-        <g transform={`translate(${layout.moduleX(ghost.startModule)} ${layout.deviceY(ghost.row)})`}
-          opacity={.8} pointerEvents="none">
-          <DeviceSymbol device={pending} theme={theme} />
-        </g>
-      )}
       {ghost ? (
         <rect
           x={layout.moduleX(ghost.startModule)}
