@@ -1,6 +1,65 @@
+import { useEffect, useState } from "react";
 import type { ExportTheme, HistoryState, SupplySystem } from "../model/types";
 import { MAX_MODULES, MAX_ROWS, MIN_MODULES, MIN_ROWS } from "../model/types";
 import type { ProjectAction } from "../model/reducer";
+
+function DimField({
+  label,
+  value,
+  min,
+  max,
+  onCommit,
+}: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  onCommit: (n: number) => void;
+}) {
+  const [draft, setDraft] = useState(String(value));
+  useEffect(() => {
+    setDraft(String(value));
+  }, [value]);
+
+  const commit = (raw: string, clamp: boolean) => {
+    if (raw.trim() === "") {
+      if (clamp) setDraft(String(value));
+      return;
+    }
+    const next = Number(raw);
+    if (!Number.isFinite(next)) {
+      if (clamp) setDraft(String(value));
+      return;
+    }
+    const rounded = Math.round(next);
+    if (!clamp && (rounded !== next || rounded < min || rounded > max)) return;
+    const clamped = Math.min(max, Math.max(min, rounded));
+    if (clamped !== value) onCommit(clamped);
+    else setDraft(String(value));
+  };
+
+  return (
+    <label className="sb-topbar-field">
+      {label}
+      <input
+        type="number"
+        min={min}
+        max={max}
+        step={1}
+        value={draft}
+        onChange={(e) => {
+          const raw = e.target.value;
+          setDraft(raw);
+          commit(raw, false);
+        }}
+        onBlur={() => commit(draft, true)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+        }}
+      />
+    </label>
+  );
+}
 
 interface TopBarProps {
   history: HistoryState;
@@ -48,27 +107,21 @@ export function TopBar({
         title="Nazwa projektu"
       />
 
-      <label className="sb-topbar-field">
-        Moduły
-        <input
-          type="number"
-          min={MIN_MODULES}
-          max={MAX_MODULES}
-          value={p.modulesPerRow}
-          onChange={(e) => onRequestResize(p.rows, Number(e.target.value))}
-        />
-      </label>
+      <DimField
+        label="Moduły"
+        value={p.modulesPerRow}
+        min={MIN_MODULES}
+        max={MAX_MODULES}
+        onCommit={(modules) => onRequestResize(p.rows, modules)}
+      />
 
-      <label className="sb-topbar-field">
-        Rzędy
-        <input
-          type="number"
-          min={MIN_ROWS}
-          max={MAX_ROWS}
-          value={p.rows}
-          onChange={(e) => onRequestResize(Number(e.target.value), p.modulesPerRow)}
-        />
-      </label>
+      <DimField
+        label="Rzędy"
+        value={p.rows}
+        min={MIN_ROWS}
+        max={MAX_ROWS}
+        onCommit={(rows) => onRequestResize(rows, p.modulesPerRow)}
+      />
 
       <label className="sb-topbar-field">
         Układ

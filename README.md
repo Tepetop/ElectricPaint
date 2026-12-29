@@ -43,7 +43,7 @@ Niezapisane zakładki trafiają do autosave co 20 sekund. Po ponownym uruchomien
 
 ### Symbole, opisy i skala
 
-Paleta pokazuje grupy **Łączniki**, **Gniazda**, **Wypusty**, **Oświetlenie** i **Pozostałe**. Symbole grupy widać po jej wybraniu. Pole **Szukaj symbolu…** przeszukuje cały katalog. Narzędzie **Tekst** wstawia napis na aktywną warstwę.
+Paleta pokazuje grupy **Łączniki**, **Gniazda**, **Wypusty**, **Oświetlenie** i **Pozostałe**. Symbole grupy widać po jej wybraniu. Ponowne kliknięcie tej samej grupy odznacza ją i chowa symbole. Pole **Szukaj symbolu…** przeszukuje cały katalog. Narzędzie **Tekst** wstawia napis na aktywną warstwę.
 
 Pole **Skaluj symbol** jest w zwijanym bloku **Rozmiar symboli i opisów** i ustawia rozmiar nowych symboli, a przy jednym zaznaczeniu — także ten symbol. Opis rośnie razem z symbolem. **Skaluj wszystkie** nadaje wszystkim już umieszczonym symbolom aktywnego rzutu rozmiar z tego pola, także na warstwach ukrytych i zablokowanych. Położenie, trasy przewodów i tekst zostają. Ta sama wartość staje się domyślną skalą nowych symboli. Jedno **Cofnij** przywraca wcześniejsze rozmiary.
 

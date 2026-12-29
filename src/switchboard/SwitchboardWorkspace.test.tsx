@@ -84,6 +84,34 @@ describe("SwitchboardWorkspace", () => {
     expect(screen.queryByRole("heading", { name: "Właściwości" })).toBeNull();
   });
 
+  it("pozwala wpisać z klawiatury liczbę modułów i rzędów", async () => {
+    const user = userEvent.setup();
+    render(<SwitchboardWorkspace active />);
+    const modules = screen.getByRole("spinbutton", { name: "Moduły" });
+    const rows = screen.getByRole("spinbutton", { name: "Rzędy" });
+
+    await user.clear(modules);
+    await user.type(modules, "1");
+    expect(getBoardState().history.present.modulesPerRow).toBe(12);
+    await user.type(modules, "8");
+    expect(modules).toHaveValue(18);
+    expect(getBoardState().history.present.modulesPerRow).toBe(18);
+
+    await user.clear(rows);
+    await user.type(rows, "6");
+    expect(rows).toHaveValue(6);
+    expect(getBoardState().history.present.rows).toBe(6);
+
+    fireEvent.change(modules, { target: { value: "19" } });
+    expect(getBoardState().history.present.modulesPerRow).toBe(19);
+
+    await user.clear(modules);
+    await user.type(modules, "99");
+    await user.tab();
+    expect(getBoardState().history.present.modulesPerRow).toBe(36);
+    expect(modules).toHaveValue(36);
+  });
+
   it("otwiera filtry po kliknięciu pustej szyny i wstawia wybrany aparat", async () => {
     const user = userEvent.setup();
     const { container } = render(<SwitchboardWorkspace active />);

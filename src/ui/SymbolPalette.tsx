@@ -181,7 +181,7 @@ export function SymbolPalette() {
               aria-pressed={!searching && category === item}
               onClick={() => {
                 setQuery("");
-                setCategory(item);
+                setCategory((current) => (!searching && current === item ? null : item));
               }}
             >
               {CATEGORY_LABELS[item]}
