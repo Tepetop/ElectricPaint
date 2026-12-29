@@ -47,8 +47,8 @@ export function DevicePicker({ project, slot, onPick }: DevicePickerProps) {
 
   return (
     <aside className="sb-picker">
-      <h2>Wybór aparatu</h2>
-      <label className="sb-insp-field">
+      <h2 className="panel-title">Wybór aparatu</h2>
+      <label className="field">
         Kategoria urządzenia
         <select
           value={kind}
@@ -60,7 +60,7 @@ export function DevicePicker({ project, slot, onPick }: DevicePickerProps) {
           ))}
         </select>
       </label>
-      <label className="sb-insp-field">
+      <label className="field">
         Producent
         <select value={manufacturer} onChange={(e) => setManufacturer(e.target.value)}>
           <option value="">Wszyscy</option>
@@ -69,7 +69,7 @@ export function DevicePicker({ project, slot, onPick }: DevicePickerProps) {
           ))}
         </select>
       </label>
-      <label className="sb-insp-field">
+      <label className="field">
         Nazwa, seria, model
         <input
           value={query}
@@ -111,7 +111,7 @@ export function DevicePicker({ project, slot, onPick }: DevicePickerProps) {
         })}
       </ul>
       {filtered.length === 0 ? (
-        <p className="sb-inspector-empty">Brak elementów dla tych filtrów.</p>
+        <p className="legend">Brak elementów dla tych filtrów.</p>
       ) : null}
       {visibleCount < filtered.length ? (
         <button

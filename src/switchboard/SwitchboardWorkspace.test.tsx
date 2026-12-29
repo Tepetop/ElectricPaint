@@ -82,6 +82,24 @@ describe("SwitchboardWorkspace", () => {
     expect(screen.queryByRole("heading", { name: "Wybór aparatu" })).toBeNull();
     expect(screen.queryByRole("combobox", { name: "Producent" })).toBeNull();
     expect(screen.queryByRole("heading", { name: "Właściwości" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Dopasuj" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Eksport" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Legenda" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: "Zapisz jako" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "PDF" })).toBeNull();
+  });
+
+  it("chowa Zapisz jako w menu Plik i eksport SVG/PNG w menu Eksport", async () => {
+    const user = userEvent.setup();
+    render(<SwitchboardWorkspace active />);
+
+    await user.click(screen.getByRole("button", { name: "Plik" }));
+    expect(screen.getByRole("menuitem", { name: "Zapisz jako" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Eksport" }));
+    expect(screen.getByRole("menuitem", { name: "SVG" })).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "PNG" })).toBeInTheDocument();
+    expect(screen.queryByRole("menuitem", { name: /PDF/ })).toBeNull();
   });
 
   it("pozwala wpisać z klawiatury liczbę modułów i rzędów", async () => {
@@ -197,6 +215,37 @@ describe("SwitchboardWorkspace", () => {
     expect(getBoardState().scale).toBeCloseTo(fitted.scale);
     expect(getBoardState().pan).toEqual(fitted.pan);
     expect(getBoardState().needsFit).toBe(false);
+  });
+
+  it("zostawia wybór aparatu po przełączeniu legendy i zamyka menu Escape bez odznaczania", async () => {
+    const user = userEvent.setup();
+    const { container } = render(<SwitchboardWorkspace active />);
+    const svg = mockBoardSvg(container);
+    clickBoard(svg, emptyModulePoint(0, 0));
+    expect(screen.getByRole("heading", { name: "Wybór aparatu" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Legenda" }));
+    expect(screen.getByRole("heading", { name: "Wybór aparatu" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Eksport" }));
+    expect(screen.getByRole("menuitem", { name: "SVG" })).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menuitem", { name: "SVG" })).toBeNull();
+    expect(screen.getByRole("heading", { name: "Wybór aparatu" })).toBeInTheDocument();
+  });
+
+  it("dopasowuje widok przyciskiem Dopasuj po zmianie skali", async () => {
+    const user = userEvent.setup();
+    mockBoardViewport(800, 600);
+    render(<SwitchboardWorkspace active />);
+    const fitted = getBoardState();
+    await user.click(screen.getByRole("button", { name: "Powiększ" }));
+    expect(getBoardState().scale).toBeGreaterThan(fitted.scale);
+    await user.click(screen.getByRole("button", { name: "Dopasuj" }));
+    const expected = fitBoardView({ width: 800, height: 600 }, boardSizePx(getBoardState().history.present));
+    expect(getBoardState().scale).toBeCloseTo(expected!.scale);
+    expect(getBoardState().pan.x).toBeCloseTo(expected!.pan.x);
+    expect(getBoardState().pan.y).toBeCloseTo(expected!.pan.y);
   });
 
   it("przybliża kółkiem względem kursora", () => {

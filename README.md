@@ -15,7 +15,7 @@ Z ekranu startowego można wejść w **Projektowanie rozdzielnicy** jednym przyc
 
 ### Aparaty w rozdzielnicy
 
-W module **Projektowanie rozdzielnicy** na starcie widać samą rozdzielnicę. Nowy projekt ma 4 rzędy po 12 modułów i układ 1-fazowy. W górnym pasku ustawiasz nazwę, liczbę **Modułów** (4–36), **Rzędów** (1–8), **Układ** 1-fazowy albo 3-fazowy, skalę widoku i **Legendę**. Zmniejszenie obudowy, które wypchnęłoby aparaty poza nowy obrys, wymaga potwierdzenia.
+W module **Projektowanie rozdzielnicy** na starcie widać samą rozdzielnicę. Nowy projekt ma 4 rzędy po 12 modułów i układ 1-fazowy. Górny pasek jest podzielony jak w rzutach: w pierwszym rzędzie nazwa projektu, **Plik** (**Nowy**, **Otwórz**, **Zapisz**, a w menu **Zapisz jako**), **Historia**, **Widok** (− / +, **Dopasuj**, **Legenda**) oraz menu **Eksport** (motyw **Jasny (druk)** albo **Ciemny**, **SVG**, **PNG**). W drugim rzędzie jest **Obudowa**: **Moduły** 4–36, **Rzędy** 1–8 i **Układ** 1-fazowy albo 3-fazowy. Zmniejszenie obudowy, które wypchnęłoby aparaty poza nowy obrys, wymaga potwierdzenia.
 
 Kliknij pusty moduł szyny lewym przyciskiem — po prawej pojawi się wybór aparatu z filtrami **Kategoria urządzenia**, **Producent** oraz **Nazwa, seria, model** (np. `1p`, `3p`, `B16`). Lista pokazuje 10 pozycji; **Załaduj więcej** dokłada kolejne. Wybrany element trafia od razu na kliknięte miejsce. Aparat na szynie można przeciągnąć. Kółko myszy przybliża widok, przeciągnięcie tła przesuwa go.
 
@@ -104,6 +104,7 @@ Projektowanie rozdzielnicy:
 - Ctrl+S — zapisz, Ctrl+Shift+S — zapisz jako
 - Ctrl+Z — cofnij, Ctrl+Shift+Z albo Ctrl+Y — ponów
 - Ctrl+D — duplikuj zaznaczony aparat
+- Ctrl+0 — dopasuj widok
 - Esc — odznacz
 - Delete albo Backspace — usuń zaznaczony aparat
 

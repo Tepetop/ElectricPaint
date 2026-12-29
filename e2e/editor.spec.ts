@@ -345,6 +345,9 @@ test("moduł rozdzielnicy nie ma przycisków zapisu PDF rzutów", async ({ page 
   await page.getByRole("button", { name: "Projektowanie rozdzielnicy" }).click();
   await expect(page.getByTestId("switchboard-workspace")).toBeVisible();
   await expect(page.getByRole("button", { name: "PDF", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Eksport", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "SVG", exact: true })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "PNG", exact: true })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: "Zapisz do PDF wydruk podstawowy" })).toHaveCount(0);
   await expect(page.getByRole("menuitem", { name: "Zapisz do PDF wydruk rozszerzony" })).toHaveCount(0);
   await expect(page.getByRole("menuitem", { name: "Zapisz do PDF szczegółowe rzuty" })).toHaveCount(0);
@@ -430,7 +433,12 @@ test("wybór modelu RCD przed wstawieniem i po nim, zapis oraz eksport", async (
 
   async function download(name: string) {
     const file = page.waitForEvent("download");
-    await workspace.getByRole("button", { name, exact: true }).click();
+    if (name === "SVG" || name === "PNG") {
+      await workspace.getByRole("button", { name: "Eksport", exact: true }).click();
+      await workspace.getByRole("menuitem", { name, exact: true }).click();
+    } else {
+      await workspace.getByRole("button", { name, exact: true }).click();
+    }
     return (await file).path();
   }
   const json = await download("Zapisz");

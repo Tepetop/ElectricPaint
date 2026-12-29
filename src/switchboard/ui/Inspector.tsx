@@ -45,7 +45,7 @@ export function Inspector({ project, selectedId, dispatch }: InspectorProps) {
 
   return (
     <aside className="sb-inspector">
-      <h2>{meta.label}</h2>
+      <h2 className="panel-title">{meta.label}</h2>
       <ModelPicker
         key={`${device.id}-${device.modelId}`}
         device={device}
@@ -53,7 +53,7 @@ export function Inspector({ project, selectedId, dispatch }: InspectorProps) {
         onChange={modelId => patch({ modelId })}
       />
 
-      <label className="sb-insp-field">
+      <label className="field">
         Opis obwodu
         <input
           value={device.label}
@@ -63,7 +63,7 @@ export function Inspector({ project, selectedId, dispatch }: InspectorProps) {
         />
       </label>
 
-      <label className="sb-insp-field">
+      <label className="field">
         Oznaczenie
         <input
           value={device.symbolTag ?? ""}
@@ -80,7 +80,7 @@ export function Inspector({ project, selectedId, dispatch }: InspectorProps) {
         <ManualParameters device={device} project={project} patch={patch} canWidth={canWidth} />
       )}
 
-      <div className="sb-insp-actions">
+      <div className="row sb-insp-actions">
         <button
           type="button"
           onClick={() => dispatch({ type: "DUPLICATE_DEVICE", id: device.id })}
@@ -122,7 +122,7 @@ function ManualParameters({ device, project, patch, canWidth }: {
   return (
     <>
       {polesList.length > 0 ? (
-        <label className="sb-insp-field">
+        <label className="field">
           Bieguny
           <select
             value={device.poles ?? polesList[0]}
@@ -147,7 +147,7 @@ function ManualParameters({ device, project, patch, canWidth }: {
       ) : null}
 
       {canEditWidth(device.kind) ? (
-        <label className="sb-insp-field">
+        <label className="field">
           Szerokość (moduły)
           <select
             value={device.widthModules}
@@ -163,7 +163,7 @@ function ManualParameters({ device, project, patch, canWidth }: {
       ) : null}
 
       {device.kind === "mcb" || device.kind === "rcbo" ? (
-        <label className="sb-insp-field">
+        <label className="field">
           Charakterystyka
           <select
             value={device.curve ?? "B"}
@@ -216,7 +216,7 @@ function ManualParameters({ device, project, patch, canWidth }: {
 
       {device.kind === "rcd" || device.kind === "rcbo" ? (
         <>
-          <label className="sb-insp-field">
+          <label className="field">
             Czułość
             <select
               value={device.sensitivityMa ?? 30}
@@ -231,7 +231,7 @@ function ManualParameters({ device, project, patch, canWidth }: {
               ))}
             </select>
           </label>
-          <label className="sb-insp-field">
+          <label className="field">
             Typ RCD
             <select
               value={device.rcdType ?? "A"}
@@ -248,7 +248,7 @@ function ManualParameters({ device, project, patch, canWidth }: {
       ) : null}
 
       {device.kind === "spd" ? (
-        <label className="sb-insp-field">
+        <label className="field">
           Klasa
           <select
             value={device.spdClass ?? "T2"}
@@ -264,7 +264,7 @@ function ManualParameters({ device, project, patch, canWidth }: {
       ) : null}
 
       {device.kind === "phase_light" ? (
-        <label className="sb-insp-field">
+        <label className="field">
           Wariant
           <select
             value={device.phaseLightVariant ?? "1"}
@@ -279,7 +279,7 @@ function ManualParameters({ device, project, patch, canWidth }: {
       ) : null}
 
       {device.kind === "custom" ? (
-        <label className="sb-insp-field">
+        <label className="field">
           Kolor akcentu
           <input
             type="color"
@@ -303,7 +303,7 @@ function CurrentSelect({
   onChange: (v: number) => void;
 }) {
   return (
-    <label className="sb-insp-field">
+    <label className="field">
       Prąd
       <select value={value} onChange={(e) => onChange(Number(e.target.value))}>
         {options.map((a) => (

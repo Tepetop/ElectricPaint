@@ -19,11 +19,11 @@ export function ModelPicker({ device, canFit, onChange }: ModelPickerProps) {
   const manufacturers = [...new Set(models.map(m => m.manufacturer))];
   const summary = deviceParamSummary(device);
 
-  if (!models.length) return <p className="sb-inspector-summary">{summary}</p>;
+  if (!models.length) return <p className="legend">{summary}</p>;
 
   return (
     <>
-      <label className="sb-insp-field">
+      <label className="field">
         Producent
         <select value={manufacturer} onChange={e => {
           setManufacturer(e.target.value);
@@ -34,7 +34,7 @@ export function ModelPicker({ device, canFit, onChange }: ModelPickerProps) {
         </select>
       </label>
       {manufacturer && (
-        <label className="sb-insp-field">
+        <label className="field">
           Model
           <select
             value={manufacturer === active?.manufacturer ? device.modelId : ""}

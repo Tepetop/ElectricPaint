@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isTauri } from "../services/desktop";
 import { Board } from "./board/Board";
-import { zoomAtPoint } from "./board/geometry";
+import { boardSizePx, clampBoardScale, fitBoardView, zoomAtPoint } from "./board/geometry";
 import type { ResizeBlock } from "./model/reducer";
 import type { PickerItem } from "./model/picker";
 import {
@@ -21,6 +21,7 @@ import {
 } from "./state/boardStore";
 import { DevicePicker } from "./ui/DevicePicker";
 import { Inspector } from "./ui/Inspector";
+import { StatusBar } from "./ui/StatusBar";
 import { TopBar } from "./ui/TopBar";
 import "./switchboard.css";
 
@@ -60,6 +61,35 @@ export function SwitchboardWorkspace({ active }: Props) {
     dispatchBoard(action);
   }, []);
 
+  const fitBoard = useCallback(() => {
+    const viewport = document.querySelector<HTMLElement>(".sb-workspace:not([hidden]) .sb-board-viewport");
+    const current = getBoardState();
+    if (!viewport) return;
+    const view = fitBoardView(
+      { width: viewport.clientWidth, height: viewport.clientHeight },
+      boardSizePx(current.history.present),
+    );
+    if (view) setBoardView(view);
+  }, []);
+
+  const zoomBy = useCallback((factor: number) => {
+    const viewport = document.querySelector<HTMLElement>(".sb-workspace:not([hidden]) .sb-board-viewport");
+    const current = getBoardState();
+    const next = clampBoardScale(current.scale * factor);
+    if (next === current.scale) return;
+    if (!viewport || viewport.clientWidth < 10 || viewport.clientHeight < 10) {
+      setBoardView({ scale: next, pan: current.pan });
+      return;
+    }
+    setBoardView({
+      scale: next,
+      pan: zoomAtPoint(current.pan, current.scale, next, {
+        x: viewport.clientWidth / 2,
+        y: viewport.clientHeight / 2,
+      }),
+    });
+  }, []);
+
   useEffect(() => {
     window.__sb = { dispatch: dispatchBoard, getState: getBoardState };
     return () => {
@@ -72,8 +102,12 @@ export function SwitchboardWorkspace({ active }: Props) {
   }, [history.selectedId]);
 
   useEffect(() => {
-    setPlaceSlot(null);
-  }, [history.present]);
+    if (!placeSlot) return;
+    const project = history.present;
+    if (placeSlot.row >= project.rows || placeSlot.startModule >= project.modulesPerRow) {
+      setPlaceSlot(null);
+    }
+  }, [history.present, placeSlot]);
 
   useEffect(() => {
     if (!active) return;
@@ -107,11 +141,16 @@ export function SwitchboardWorkspace({ active }: Props) {
       if (!typing && (e.key === "Delete" || e.key === "Backspace") && history.selectedId) {
         e.preventDefault();
         dispatchBoard({ type: "DELETE_DEVICE", id: history.selectedId });
+        return;
+      }
+      if (!typing && (e.ctrlKey || e.metaKey) && e.key === "0") {
+        e.preventDefault();
+        fitBoard();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [active, history.selectedId]);
+  }, [active, fitBoard, history.selectedId]);
 
   const onOpenJson = () => {
     void (async () => {
@@ -170,21 +209,9 @@ export function SwitchboardWorkspace({ active }: Props) {
         history={history}
         dispatch={dispatch}
         scale={scale}
-        onScaleChange={(next) => {
-          const viewport = document.querySelector<HTMLElement>(".sb-board-viewport");
-          const current = getBoardState();
-          if (!viewport || viewport.clientWidth < 10 || viewport.clientHeight < 10) {
-            setBoardView({ scale: next, pan: current.pan });
-            return;
-          }
-          setBoardView({
-            scale: next,
-            pan: zoomAtPoint(current.pan, current.scale, next, {
-              x: viewport.clientWidth / 2,
-              y: viewport.clientHeight / 2,
-            }),
-          });
-        }}
+        onZoomOut={() => zoomBy(1 / 1.15)}
+        onZoomIn={() => zoomBy(1.15)}
+        onFit={fitBoard}
         exportTheme={exportTheme}
         onExportThemeChange={setExportTheme}
         onSaveJson={() => {
@@ -246,6 +273,15 @@ export function SwitchboardWorkspace({ active }: Props) {
           />
         ) : null}
       </div>
+
+      <StatusBar
+        mode={showInspector ? "inspect" : showPicker ? "picker" : "board"}
+        scale={scale}
+        rows={history.present.rows}
+        modulesPerRow={history.present.modulesPerRow}
+        supply={history.present.supply}
+        dirty={dirty}
+      />
 
       <input
         ref={fileRef}

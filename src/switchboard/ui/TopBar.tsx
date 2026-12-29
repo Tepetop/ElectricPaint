@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { ToolbarMenu } from "../../ui/ToolbarMenu";
+import { MAX_BOARD_SCALE, MIN_BOARD_SCALE } from "../board/geometry";
 import type { ExportTheme, HistoryState, SupplySystem } from "../model/types";
 import { MAX_MODULES, MAX_ROWS, MIN_MODULES, MIN_ROWS } from "../model/types";
 import type { ProjectAction } from "../model/reducer";
@@ -35,7 +37,8 @@ function DimField({
     if (!clamp && (rounded !== next || rounded < min || rounded > max)) return;
     const clamped = Math.min(max, Math.max(min, rounded));
     if (clamped !== value) onCommit(clamped);
-    else setDraft(String(value));
+    if (clamp) setDraft(String(value));
+    else if (clamped === value) setDraft(String(value));
   };
 
   return (
@@ -52,9 +55,12 @@ function DimField({
           setDraft(raw);
           commit(raw, false);
         }}
-        onBlur={() => commit(draft, true)}
+        onBlur={(e) => commit(e.target.value, true)}
         onKeyDown={(e) => {
-          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+          if (e.key === "Enter") {
+            commit(e.currentTarget.value, true);
+            e.currentTarget.blur();
+          }
         }}
       />
     </label>
@@ -65,7 +71,9 @@ interface TopBarProps {
   history: HistoryState;
   dispatch: (action: ProjectAction) => void;
   scale: number;
-  onScaleChange: (s: number) => void;
+  onZoomOut: () => void;
+  onZoomIn: () => void;
+  onFit: () => void;
   exportTheme: ExportTheme;
   onExportThemeChange: (t: ExportTheme) => void;
   onSaveJson: () => void;
@@ -83,7 +91,9 @@ export function TopBar({
   history,
   dispatch,
   scale,
-  onScaleChange,
+  onZoomOut,
+  onZoomIn,
+  onFit,
   exportTheme,
   onExportThemeChange,
   onSaveJson,
@@ -99,111 +109,133 @@ export function TopBar({
   const p = history.present;
 
   return (
-    <header className="sb-topbar">
-      <input
-        className="sb-topbar-name"
-        value={p.name}
-        onChange={(e) => dispatch({ type: "SET_NAME", name: e.target.value })}
-        title="Nazwa projektu"
-      />
-
-      <DimField
-        label="Moduły"
-        value={p.modulesPerRow}
-        min={MIN_MODULES}
-        max={MAX_MODULES}
-        onCommit={(modules) => onRequestResize(p.rows, modules)}
-      />
-
-      <DimField
-        label="Rzędy"
-        value={p.rows}
-        min={MIN_ROWS}
-        max={MAX_ROWS}
-        onCommit={(rows) => onRequestResize(rows, p.modulesPerRow)}
-      />
-
-      <label className="sb-topbar-field">
-        Układ
-        <select
-          value={p.supply}
-          onChange={(e) =>
-            dispatch({ type: "SET_SUPPLY", supply: e.target.value as SupplySystem })
-          }
-        >
-          <option value="1F">1-fazowy</option>
-          <option value="3F">3-fazowy</option>
-        </select>
-      </label>
-
-      <label className="sb-topbar-field">
-        Skala
+    <header className="toolbar sb-toolbar">
+      <div className="sb-toolbar-row">
         <input
-          type="range"
-          min={0.35}
-          max={3}
-          step={0.05}
-          value={scale}
-          onChange={(e) => onScaleChange(Number(e.target.value))}
+          className="sb-topbar-name"
+          value={p.name}
+          onChange={(e) => dispatch({ type: "SET_NAME", name: e.target.value })}
+          aria-label="Nazwa projektu"
+          title="Nazwa projektu"
         />
-      </label>
-
-      <label className="sb-topbar-check">
-        <input
-          type="checkbox"
-          checked={p.showLegend}
-          onChange={(e) => dispatch({ type: "SET_SHOW_LEGEND", show: e.target.checked })}
-        />
-        Legenda
-      </label>
-
-      <div className="sb-topbar-actions">
-        <button
-          type="button"
-          disabled={history.past.length === 0}
-          onClick={() => dispatch({ type: "UNDO" })}
-          title="Ctrl+Z"
-        >
-          Cofnij
-        </button>
-        <button
-          type="button"
-          disabled={history.future.length === 0}
-          onClick={() => dispatch({ type: "REDO" })}
-          title="Ctrl+Y"
-        >
-          Ponów
-        </button>
-        <button type="button" onClick={onNewProject}>
-          Nowy
-        </button>
-        <button type="button" onClick={onSaveJson}>
-          Zapisz
-        </button>
-        <button type="button" onClick={onSaveJsonAs}>
-          Zapisz jako
-        </button>
-        <button type="button" onClick={onOpenJson}>
-          Otwórz
-        </button>
-        <label className="sb-topbar-field">
-          Eksport
-          <select
-            value={exportTheme}
-            onChange={(e) => onExportThemeChange(e.target.value as ExportTheme)}
+        <div className="sep" />
+        <div className="group" role="group" aria-label="Plik">
+          <button type="button" onClick={onNewProject}>Nowy</button>
+          <button type="button" onClick={onOpenJson}>Otwórz</button>
+          <button type="button" onClick={onSaveJson}>Zapisz</button>
+          <ToolbarMenu label="Plik">
+            <button type="button" role="menuitem" onClick={onSaveJsonAs}>Zapisz jako</button>
+          </ToolbarMenu>
+        </div>
+        <div className="sep" />
+        <div className="group" role="group" aria-label="Historia">
+          <button
+            type="button"
+            disabled={history.past.length === 0}
+            onClick={() => dispatch({ type: "UNDO" })}
+            title="Ctrl+Z"
           >
-            <option value="print">Jasny (druk)</option>
-            <option value="dark">Ciemny</option>
-          </select>
-        </label>
-        <button type="button" onClick={onExportSvg}>
-          SVG
-        </button>
-        <button type="button" onClick={onExportPng}>
-          PNG
-        </button>
+            Cofnij
+          </button>
+          <button
+            type="button"
+            disabled={history.future.length === 0}
+            onClick={() => dispatch({ type: "REDO" })}
+            title="Ctrl+Y"
+          >
+            Ponów
+          </button>
+        </div>
+        <div className="sep" />
+        <div className="group" role="group" aria-label="Widok">
+          <button
+            type="button"
+            onClick={onZoomOut}
+            aria-label="Pomniejsz"
+            disabled={scale <= MIN_BOARD_SCALE}
+          >
+            −
+          </button>
+          <span>{Math.round(scale * 100)}%</span>
+          <button
+            type="button"
+            onClick={onZoomIn}
+            aria-label="Powiększ"
+            disabled={scale >= MAX_BOARD_SCALE}
+          >
+            +
+          </button>
+          <button type="button" onClick={onFit}>Dopasuj</button>
+          <button
+            type="button"
+            className={p.showLegend ? "active" : ""}
+            aria-pressed={p.showLegend}
+            onClick={() => dispatch({ type: "SET_SHOW_LEGEND", show: !p.showLegend })}
+          >
+            Legenda
+          </button>
+        </div>
+        <div className="sep" />
+        <div className="group" role="group" aria-label="Eksport">
+          <ToolbarMenu label="Eksport">
+            <button
+              type="button"
+              role="menuitem"
+              className={exportTheme === "print" ? "active" : ""}
+              onClick={(event) => {
+                event.stopPropagation();
+                onExportThemeChange("print");
+              }}
+            >
+              Jasny (druk)
+            </button>
+            <button
+              type="button"
+              role="menuitem"
+              className={exportTheme === "dark" ? "active" : ""}
+              onClick={(event) => {
+                event.stopPropagation();
+                onExportThemeChange("dark");
+              }}
+            >
+              Ciemny
+            </button>
+            <button type="button" role="menuitem" onClick={onExportSvg}>SVG</button>
+            <button type="button" role="menuitem" onClick={onExportPng}>PNG</button>
+          </ToolbarMenu>
+        </div>
+        <span className={dirty ? "dirty" : ""}>{dirty ? "Niezapisane" : filePath || "Nowy projekt"}</span>
       </div>
-      <span className={dirty ? "dirty" : ""}>{dirty ? "Niezapisane" : filePath || "Nowy projekt"}</span>
+      <div className="sb-toolbar-row sb-toolbar-setup">
+        <div className="group" role="group" aria-label="Obudowa">
+          <DimField
+            label="Moduły"
+            value={p.modulesPerRow}
+            min={MIN_MODULES}
+            max={MAX_MODULES}
+            onCommit={(modules) => onRequestResize(p.rows, modules)}
+          />
+          <DimField
+            label="Rzędy"
+            value={p.rows}
+            min={MIN_ROWS}
+            max={MAX_ROWS}
+            onCommit={(rows) => onRequestResize(rows, p.modulesPerRow)}
+          />
+          <label className="sb-topbar-field">
+            Układ
+            <select
+              value={p.supply}
+              onChange={(e) =>
+                dispatch({ type: "SET_SUPPLY", supply: e.target.value as SupplySystem })
+              }
+            >
+              <option value="1F">1-fazowy</option>
+              <option value="3F">3-fazowy</option>
+            </select>
+          </label>
+        </div>
+      </div>
     </header>
   );
 }
