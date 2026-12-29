@@ -1,7 +1,16 @@
 import {
+  BREAKING_CAPACITIES,
+  COIL_VOLTAGES,
+  CONTACTOR_CONTACTS,
+  CONTACTOR_CURRENTS,
   CURVES,
+  DIN_SOCKET_TYPES,
   DIST_CURRENTS,
+  FUSE_SIZES,
+  FUSE_SWITCH_CURRENTS,
   MCB_CURRENTS,
+  METER_CURRENTS,
+  METER_PHASES,
   RCBO_CURRENTS,
   RCD_CURRENTS,
   RCD_TYPES,
@@ -18,8 +27,14 @@ import { placeWithNewWidth } from "../model/rules";
 import { ModelPicker } from "./ModelPicker";
 import type {
   BoardProject,
+  BreakingCapacityKa,
+  CoilVoltage,
+  ContactorContacts,
   Curve,
   DeviceItem,
+  DinSocketType,
+  FuseSize,
+  MeterPhases,
   PoleCount,
   RcdType,
   SpdClass,
@@ -163,19 +178,36 @@ function ManualParameters({ device, project, patch, canWidth }: {
       ) : null}
 
       {device.kind === "mcb" || device.kind === "rcbo" ? (
-        <label className="field">
-          Charakterystyka
-          <select
-            value={device.curve ?? "B"}
-            onChange={(e) => patch({ curve: e.target.value as Curve })}
-          >
-            {(device.kind === "rcbo" ? (["B", "C"] as Curve[]) : CURVES).map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-        </label>
+        <>
+          <label className="field">
+            Charakterystyka
+            <select
+              value={device.curve ?? "B"}
+              onChange={(e) => patch({ curve: e.target.value as Curve })}
+            >
+              {(device.kind === "rcbo" ? (["B", "C"] as Curve[]) : CURVES).map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            Zdolność zwarciowa
+            <select
+              value={device.breakingCapacityKa ?? 6}
+              onChange={(e) =>
+                patch({ breakingCapacityKa: Number(e.target.value) as BreakingCapacityKa })
+              }
+            >
+              {BREAKING_CAPACITIES.map((ka) => (
+                <option key={ka} value={ka}>
+                  {ka} kA
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
       ) : null}
 
       {device.kind === "mcb" ? (
@@ -205,6 +237,100 @@ function ManualParameters({ device, project, patch, canWidth }: {
           options={SWITCH_CURRENTS}
           onChange={(v) => patch({ currentA: v })}
         />
+      ) : null}
+      {device.kind === "fuse_switch" ? (
+        <>
+          <label className="field">
+            Rozmiar wkładki
+            <select
+              value={device.fuseSize ?? "10x38"}
+              onChange={(e) => patch({ fuseSize: e.target.value as FuseSize })}
+            >
+              {FUSE_SIZES.map((sz) => (
+                <option key={sz} value={sz}>
+                  {sz}
+                </option>
+              ))}
+            </select>
+          </label>
+          <CurrentSelect
+            value={device.currentA ?? 32}
+            options={FUSE_SWITCH_CURRENTS}
+            onChange={(v) => patch({ currentA: v })}
+          />
+        </>
+      ) : null}
+      {device.kind === "contactor" ? (
+        <>
+          <CurrentSelect
+            value={device.currentA ?? 25}
+            options={CONTACTOR_CURRENTS}
+            onChange={(v) => patch({ currentA: v })}
+          />
+          <label className="field">
+            Układ styków
+            <select
+              value={device.contactConfig ?? "2Z"}
+              onChange={(e) => patch({ contactConfig: e.target.value as ContactorContacts })}
+            >
+              {CONTACTOR_CONTACTS.map((cfg) => (
+                <option key={cfg} value={cfg}>
+                  {cfg}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="field">
+            Napięcie cewki
+            <select
+              value={device.coilVoltage ?? "230V AC"}
+              onChange={(e) => patch({ coilVoltage: e.target.value as CoilVoltage })}
+            >
+              {COIL_VOLTAGES.map((v) => (
+                <option key={v} value={v}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </label>
+        </>
+      ) : null}
+      {device.kind === "energy_meter" ? (
+        <>
+          <label className="field">
+            Układ sieci
+            <select
+              value={device.meterPhases ?? "1F"}
+              onChange={(e) => patch({ meterPhases: e.target.value as MeterPhases })}
+            >
+              {METER_PHASES.map((ph) => (
+                <option key={ph} value={ph}>
+                  {ph === "3F" ? "3-fazowy (3F)" : "1-fazowy (1F)"}
+                </option>
+              ))}
+            </select>
+          </label>
+          <CurrentSelect
+            value={device.currentA ?? 63}
+            options={METER_CURRENTS}
+            onChange={(v) => patch({ currentA: v })}
+          />
+        </>
+      ) : null}
+      {device.kind === "din_socket" ? (
+        <label className="field">
+          Standard gniazda
+          <select
+            value={device.socketType ?? "E"}
+            onChange={(e) => patch({ socketType: e.target.value as DinSocketType })}
+          >
+            {DIN_SOCKET_TYPES.map((t) => (
+              <option key={t} value={t}>
+                {t === "E" ? "Typ E (z bolcem 2P+Z)" : "Typ F (Schuko)"}
+              </option>
+            ))}
+          </select>
+        </label>
       ) : null}
       {device.kind === "dist_block" ? (
         <CurrentSelect
@@ -237,7 +363,7 @@ function ManualParameters({ device, project, patch, canWidth }: {
               value={device.rcdType ?? "A"}
               onChange={(e) => patch({ rcdType: e.target.value as RcdType })}
             >
-              {(device.kind === "rcbo" ? (["AC", "A"] as RcdType[]) : RCD_TYPES).map((t) => (
+              {(device.kind === "rcbo" ? (["AC", "A", "F"] as RcdType[]) : RCD_TYPES).map((t) => (
                 <option key={t} value={t}>
                   {t}
                 </option>

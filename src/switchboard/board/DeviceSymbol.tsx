@@ -55,7 +55,7 @@ function Terminal({ x, y, paint, angle }: { x: number; y: number; paint: Paint; 
 function Terminals({ device: d, paint, brand }: FrontProps) {
   const se = brand === 'Schneider Electric';
   const w = d.widthModules * MODULE_MM;
-  const compact = d.kind === 'rcbo' && (se || d.widthModules === 1);
+  const compact = d.kind === 'rcbo' && (d.widthModules === 1 || (se && d.poles === 2));
   const count = compact ? 2 : d.widthModules;
   const pitch = compact ? MODULE_MM / 2 : w / count;
   const residual = d.kind === 'rcd' || d.kind === 'rcbo';
@@ -75,7 +75,7 @@ function Terminals({ device: d, paint, brand }: FrontProps) {
                 <g transform={`scale(${compact ? .78 : 1})`}>
                   <Terminal x={0} y={0} angle={((i * 37 + (bottom ? 72 : 29)) % 95) - 46} paint={paint} />
                 </g>
-                {d.kind !== 'spd' && d.kind !== 'phase_light' && (
+                {d.kind !== 'spd' && d.kind !== 'phase_light' && d.kind !== 'energy_meter' && (
                   <text x={compact ? 0 : -6.2} y={bottom ? 6.9 : -4.7} fontSize={2.55} fontWeight={600}
                     textAnchor="middle" fill={neutral ? '#247197' : '#50575b'}>{mark}</text>
                 )}
@@ -89,7 +89,9 @@ function Terminals({ device: d, paint, brand }: FrontProps) {
   );
 }
 
-function Imprint({ brand, width, label }: { brand: Brand; width: number; label: string }) {
+function Imprint({ brand, width, label, blockTop }: {
+  brand: Brand; width: number; label: string; blockTop?: boolean;
+}) {
   if (brand === 'Hager') {
     const left = width >= 50;
     return (
@@ -109,14 +111,50 @@ function Imprint({ brand, width, label }: { brand: Brand; width: number; label: 
       </g>
     );
   }
+  if (brand === 'Eaton') {
+    return (
+      <g fill="#005eb8" fontWeight={800}>
+        <text x={1.3} y={24} fontSize={3.9} textLength={Math.min(14.5, width - 2.6)} lengthAdjust="spacingAndGlyphs">EATON</text>
+        {width > 20 && <rect x={17.2} y={21.4} width={width - 18.8} height={1.7} rx={.3} />}
+      </g>
+    );
+  }
+  if (brand === 'Legrand') {
+    return (
+      <g fill="#e2001a" fontWeight={700}>
+        <rect x={1.1} y={20.8} width={width - 2.2} height={1.15} rx={.25} />
+        <text x={1.3} y={24.8} fontSize={3.5} textLength={Math.min(14.4, width - 2.6)} lengthAdjust="spacingAndGlyphs">legrand</text>
+      </g>
+    );
+  }
+  if (brand === 'ABB') {
+    return (
+      <g fill="#ff000f" fontWeight={800}>
+        <text x={1.5} y={24.4} fontSize={4.6} textLength={Math.min(11.5, width - 3)} lengthAdjust="spacingAndGlyphs">ABB</text>
+        {width > 20 && <rect x={14.5} y={21.8} width={width - 16} height={1.35} rx={.25} fill="#50585e" />}
+      </g>
+    );
+  }
+  if (brand === 'ETI') {
+    return (
+      <g fontWeight={800}>
+        <rect x={1.1} y={20.8} width={width - 2.2} height={1.1} rx={.25} fill="#f37021" />
+        <text x={1.6} y={24.9} fontSize={4.2} fill="#00549f">ETI</text>
+        {width > 20 && <rect x={10.5} y={22.8} width={width - 12} height={1.2} rx={.25} fill="#00549f" />}
+      </g>
+    );
+  }
   if (brand === 'PAWBOL') {
     return (
-      <text x={1.4} y={8.2} fontSize={3.2} fontWeight={700} fill="#1d4f91">PAWBOL</text>
+      <text x={1.4} y={blockTop ? 8.2 : 24.4} fontSize={3.2} fontWeight={700} fill="#1d4f91">PAWBOL</text>
     );
   }
   if (brand === 'Phoenix Contact') {
     return (
-      <text x={1.2} y={8} fontSize={width < 40 ? 2.3 : 2.8} fontWeight={700} fill="#e87722">PHOENIX</text>
+      <g fill="#e87722" fontWeight={700}>
+        <text x={1.2} y={blockTop ? 8 : 24.2} fontSize={width < 40 ? 2.3 : 2.9}>PHOENIX</text>
+        {!blockTop && width > 20 && <rect x={15.5} y={21.8} width={width - 17} height={1.3} rx={.25} />}
+      </g>
     );
   }
   return (
@@ -141,7 +179,25 @@ function Toggle({ width, count, paint, brand, isolator }: {
   width: number; count: number; paint: Paint; brand: Brand; isolator: boolean;
 }) {
   const hager = brand === 'Hager';
-  const light = hager || isolator;
+  const eaton = brand === 'Eaton';
+  const eti = brand === 'ETI';
+  const light = hager || isolator || eaton || eti;
+  const leverTint = isolator
+    ? '#eeeae0'
+    : eaton
+      ? '#4b6584'
+      : eti
+        ? '#5b7285'
+        : '#9daab5';
+  const indicatorBg = hager && !isolator
+    ? '#757f88'
+    : brand === 'ABB'
+      ? '#008f4c'
+      : brand === 'Eaton'
+        ? '#0072ce'
+        : brand === 'ETI'
+          ? '#f37021'
+          : '#008153';
   const pitch = width / count;
   return (
     <g transform={`translate(0 ${hager ? 34.8 : 44})`}>
@@ -150,7 +206,7 @@ function Toggle({ width, count, paint, brand, isolator }: {
           <rect x={-6.6} width={13.2} height={17.3} rx={3.3} fill="#bcc0c2" />
           <rect x={-5.9} y={.5} width={11.8} height={16.5} rx={3} fill="#343b3e" />
           <rect x={-5.15} y={.85} width={10.3} height={15.6} rx={2.5} fill={paint('drum')} />
-          <rect x={-4.88} y={1.75} width={9.76} height={3.65} rx={.65} fill={hager && !isolator ? '#757f88' : '#008153'} />
+          <rect x={-4.88} y={1.75} width={9.76} height={3.65} rx={.65} fill={indicatorBg} />
           <text y={4.52} textAnchor="middle" fill="#fff" fontSize={2.55} fontWeight={700}>{hager ? 'O' : 'O-OFF'}</text>
         </g>
       ))}
@@ -158,7 +214,7 @@ function Toggle({ width, count, paint, brand, isolator }: {
       <rect x={1} y={hager ? 7 : 12} width={width - 2} height={6.2} rx={.8} stroke={light ? '#78828b' : '#1e2128'}
         strokeWidth={.45} fill={light ? paint('metal') : paint('lever')} />
       {light && <rect x={1.1} y={hager ? 7.2 : 12.2} width={width - 2.2} height={5.3} rx={.65}
-        fill={isolator ? '#eeeae0' : '#9daab5'} opacity={.83} />}
+        fill={leverTint} opacity={.83} />}
       <path d={`M1.6 ${hager ? 7.8 : 12.8}H${width - 1.6}`} stroke="white" opacity={.55} strokeWidth={.4} />
     </g>
   );
@@ -343,7 +399,7 @@ function PawbolBlock({ device: d }: { device: DeviceItem }) {
       <rect x={2.2} y={44} width={w - 4.4} height={22} rx={1} fill="#d5d8da" />
       <rect x={4} y={48} width={(w - 10) / 2} height={14} rx={1.2} fill="#9aa1a6" />
       <rect x={6 + (w - 10) / 2} y={48} width={(w - 10) / 2} height={14} rx={1.2} fill="#9aa1a6" />
-      <Imprint brand="PAWBOL" width={w} label="Blok" />
+      <Imprint brand="PAWBOL" width={w} label="Blok" blockTop />
       <text x={2} y={78} fontSize={3.1} fontWeight={700}>{d.currentA}A {cover.mark}</text>
     </>
   );
@@ -356,7 +412,7 @@ function PtfixBlock({ device: d }: { device: DeviceItem }) {
   return (
     <>
       <rect x={.8} y={3} width={w - 1.6} height={79} rx={1.4} fill={fill} />
-      <Imprint brand="Phoenix Contact" width={w} label="Blok" />
+      <Imprint brand="Phoenix Contact" width={w} label="Blok" blockTop />
       {Array.from({ length: holes }, (_, i) => (
         <g key={i}>
           <rect x={3} y={14 + i * 7.2} width={w - 6} height={5.4} rx={.7} fill="#0f2744" opacity={.28} />
@@ -373,7 +429,7 @@ function TbEeDbBlock({ device: d, paint }: { device: DeviceItem; paint: Paint })
   return (
     <>
       <rect x={.7} y={3} width={w - 1.4} height={79} rx={1} fill="#4b5156" />
-      <Imprint brand="Phoenix Contact" width={w} label="Blok" />
+      <Imprint brand="Phoenix Contact" width={w} label="Blok" blockTop />
       {[18, 34, 50].map((y, row) => (
         <g key={y}>
           {Array.from({ length: row === 0 ? 2 : 3 }, (_, i) => (
@@ -428,6 +484,164 @@ function DistributionBlock({ device: d, paint, brand, series }: FrontProps) {
   );
 }
 
+function FuseSwitch({ device: d, brand, series, paint }: FrontProps) {
+  const w = d.widthModules * MODULE_MM;
+  const poles = d.poles ?? 1;
+  const pitch = w / poles;
+  const isD0 = d.fuseSize === 'D01' || d.fuseSize === 'D02';
+  return (
+    <>
+      <Imprint brand={brand} width={w} label="RB" />
+      <text x={1.4} y={28.5} fontSize={2.45} fontWeight={600}>
+        {truncateLabel(d.modelId || series || 'RB', Math.max(8, Math.floor(w / 1.9)))}
+      </text>
+      <text x={1.4} y={32.2} fontSize={2.5} fill="#525b60">
+        {d.fuseSize ?? '10x38'} · {d.currentA ?? 32}A
+      </text>
+      {Array.from({ length: poles }, (_, i) => {
+        const cx = (i + 0.5) * pitch;
+        return (
+          <g key={i}>
+            {i > 0 && <path d={`M${i * pitch} 19V66`} stroke="#b4b8b9" strokeWidth={0.35} />}
+            <rect
+              x={cx - Math.min(6.4, pitch * 0.38)}
+              y={35}
+              width={Math.min(12.8, pitch * 0.76)}
+              height={26.5}
+              rx={1.1}
+              fill={paint('drum')}
+              stroke="#7e878d"
+              strokeWidth={0.45}
+            />
+            {isD0 ? (
+              <>
+                <circle cx={cx} cy={46.5} r={4.4} fill="#ecefef" stroke="#6f787e" strokeWidth={0.45} />
+                <circle cx={cx} cy={46.5} r={2.2} fill={d.fuseSize === 'D02' ? '#d97706' : '#3b82f6'} />
+                <rect x={cx - 4.2} y={54} width={8.4} height={4.4} rx={0.7} fill="#464d54" />
+              </>
+            ) : (
+              <>
+                <rect x={cx - 3.6} y={37.5} width={7.2} height={15.5} rx={0.8} fill="#d7dbdd" stroke="#7d868c" strokeWidth={0.35} />
+                <rect x={cx - 2.2} y={39.2} width={4.4} height={12} rx={0.5} fill="#f8f9fa" stroke="#9aa3a8" strokeWidth={0.3} />
+                <rect x={cx - 4.4} y={55} width={8.8} height={4.5} rx={0.8} fill={paint('lever')} />
+              </>
+            )}
+          </g>
+        );
+      })}
+    </>
+  );
+}
+
+function Contactor({ device: d, brand, series, paint }: FrontProps) {
+  const w = d.widthModules * MODULE_MM;
+  return (
+    <>
+      <Imprint brand={brand} width={w} label="KM" />
+      <text x={1.4} y={28.8} fontSize={2.45} fontWeight={600}>
+        {truncateLabel(d.modelId || series || 'KM', Math.max(8, Math.floor(w / 1.85)))}
+      </text>
+      <text x={1.4} y={33.6} fontSize={3.6} fontWeight={700}>
+        {d.currentA ?? 25}A {d.contactConfig ?? '2Z'}
+      </text>
+      {/* Status flag window */}
+      <g transform={`translate(${Math.max(2, w / 2 - 6.5)} 37)`}>
+        <rect width={13} height={9.5} rx={1.1} fill="#40474d" stroke="#7f888e" strokeWidth={0.4} />
+        <rect x={1.2} y={1.3} width={5.2} height={6.9} rx={0.5} fill="#1f9d5c" />
+        <rect x={6.6} y={1.3} width={5.2} height={6.9} rx={0.5} fill="#d9dde0" />
+        <text x={3.8} y={6} textAnchor="middle" fontSize={3.6} fontWeight={700} fill="#fff">0</text>
+        <text x={9.2} y={6} textAnchor="middle" fontSize={3.6} fontWeight={700} fill="#2d3439">I</text>
+      </g>
+      <text x={w / 2} y={52.5} textAnchor="middle" fontSize={2.5} fill="#4d565c">
+        {d.coilVoltage ?? '230V AC'}
+      </text>
+      <LabelWindow width={w} paint={paint} />
+    </>
+  );
+}
+
+function EnergyMeter({ device: d, brand, series }: FrontProps) {
+  const w = d.widthModules * MODULE_MM;
+  const lcdX = 2.2;
+  const lcdW = w - 4.4;
+  return (
+    <>
+      <Imprint brand={brand} width={w} label="kWh" />
+      <text x={1.6} y={28.5} fontSize={2.4} fontWeight={600}>
+        {truncateLabel(d.modelId || series || 'kWh', Math.max(7, Math.floor(w / 1.8)))}
+      </text>
+      {/* LCD screen */}
+      <rect x={lcdX} y={30.5} width={lcdW} height={15.5} rx={1.1} fill="#4b5359" stroke="#80898f" strokeWidth={0.45} />
+      <rect x={lcdX + 1.1} y={31.7} width={lcdW - 2.2} height={13.1} rx={0.6} fill="#b7cfc2" />
+      <text
+        x={lcdX + lcdW - 2.2}
+        y={39.4}
+        textAnchor="end"
+        fontSize={w < 22 ? 3.2 : 4.6}
+        fontFamily="monospace"
+        fontWeight={700}
+        fill="#1b2b23"
+      >
+        {w < 22 ? '142.8' : '00142.8'}
+      </text>
+      <text x={lcdX + lcdW - 2.2} y={43.6} textAnchor="end" fontSize={2.3} fontWeight={700} fill="#253b30">
+        kWh
+      </text>
+      {/* Pulse LED & info */}
+      <circle cx={4.2} cy={51.5} r={1.45} fill="#dc2626" stroke="#7f1d1d" strokeWidth={0.3} />
+      <text x={7} y={52.5} fontSize={2.3} fill="#475157">
+        {d.meterPhases ?? '1F'} {d.currentA ?? 63}A
+      </text>
+      {/* Push button */}
+      <rect x={w / 2 - 4} y={56.5} width={8} height={5.2} rx={1.1} fill="#606970" stroke="#3b4247" strokeWidth={0.35} />
+      <rect x={w / 2 - 3.2} y={57.3} width={6.4} height={3.6} rx={0.7} fill="#9aa3a9" />
+    </>
+  );
+}
+
+function DinSocket({ device: d, brand, series, paint }: FrontProps) {
+  const w = d.widthModules * MODULE_MM;
+  const cx = w / 2;
+  const cy = 44.5;
+  const r = Math.min(16.5, w * 0.37);
+  const typeE = (d.socketType ?? 'E') === 'E';
+  return (
+    <>
+      <rect x={0.6} y={2} width={w - 1.2} height={81} rx={1.4} fill={paint('case')} stroke="#8f979d" strokeWidth={0.45} />
+      <rect x={1.4} y={14} width={w - 2.8} height={60} rx={1.2} fill={paint('face')} stroke="#b2b8bc" strokeWidth={0.4} />
+      <g transform="translate(0 -13)">
+        <Imprint brand={brand} width={w} label="GN" />
+      </g>
+      <text x={w - 2} y={11.2} textAnchor="end" fontSize={2.4} fill="#50585e">
+        {truncateLabel(d.modelId || series || 'DIN', 10)}
+      </text>
+      {/* Socket well */}
+      <circle cx={cx} cy={cy} r={r + 1.8} fill="#d6dadd" stroke="#9aa2a7" strokeWidth={0.45} />
+      <circle cx={cx} cy={cy} r={r} fill="#ecefee" stroke="#7d868c" strokeWidth={0.55} />
+      <circle cx={cx} cy={cy} r={r - 1.6} fill="#e2e6e8" />
+      {/* L & N pin holes */}
+      <circle cx={cx - r * 0.42} cy={cy} r={2.35} fill="#202529" stroke="#646d73" strokeWidth={0.35} />
+      <circle cx={cx + r * 0.42} cy={cy} r={2.35} fill="#202529" stroke="#646d73" strokeWidth={0.35} />
+      {typeE ? (
+        /* Type E grounding pin */
+        <g transform={`translate(${cx} ${cy - r * 0.46})`}>
+          <circle r={2.25} fill="#7e878d" />
+          <circle r={1.65} fill={paint('metal')} stroke="#50585e" strokeWidth={0.3} />
+        </g>
+      ) : (
+        /* Type F Schuko side earth clips */
+        <>
+          <rect x={cx - 1.6} y={cy - r + 0.5} width={3.2} height={4.2} rx={0.6} fill={paint('metal')} stroke="#5e676d" strokeWidth={0.3} />
+          <rect x={cx - 1.6} y={cy + r - 4.7} width={3.2} height={4.2} rx={0.6} fill={paint('metal')} stroke="#5e676d" strokeWidth={0.3} />
+        </>
+      )}
+      <text x={cx} y={79.8} textAnchor="middle" fontSize={3.1} fontWeight={700} fill="#3f474d">
+        {d.currentA ?? 16}A · typ {typeE ? 'E' : 'F'}
+      </text>
+    </>
+  );
+}
+
 function Front(props: FrontProps) {
   const { device: d, paint } = props;
   const w = d.widthModules * MODULE_MM;
@@ -439,6 +653,14 @@ function Front(props: FrontProps) {
       ));
     case 'dist_block':
       return <DistributionBlock {...props} />;
+    case 'din_socket':
+      return <DinSocket {...props} />;
+    case 'fuse_switch':
+      return <FuseSwitch {...props} />;
+    case 'contactor':
+      return <Contactor {...props} />;
+    case 'energy_meter':
+      return <EnergyMeter {...props} />;
     case 'custom':
       return (
         <>
@@ -467,13 +689,14 @@ export const DeviceSymbol = memo(function DeviceSymbol({ device, theme, selected
   const model = findModel(device.modelId);
   const props = { device, paint, brand: model?.manufacturer, series: model?.series ?? '' };
   const blank = device.kind === 'blank';
+  const fullBody = device.kind === 'dist_block' || device.kind === 'din_socket';
   return (
     <g fontFamily="Arial, sans-serif" fill={ink} data-model={model?.specs.modelId}>
       <title>{`${model ? `${model.manufacturer} ${device.modelId} · ` : ''}${deviceParamSummary(device)}`}</title>
       <Paints id={id} />
       <rect x={.25} y={.3} width={w - .5} height={DEVICE_HEIGHT_MM - .6} rx={1}
         fill={blank ? 'transparent' : paint('case')} stroke={blank ? 'none' : '#969fa5'} strokeWidth={.45} />
-      {!blank && device.kind !== 'dist_block' && (
+      {!blank && !fullBody && (
         <>
           <Terminals {...props} />
           <rect x={.25} y={19} width={w - .5} height={47} rx={.6} fill={paint('face')} stroke="#a6aaab" strokeWidth={.4} />

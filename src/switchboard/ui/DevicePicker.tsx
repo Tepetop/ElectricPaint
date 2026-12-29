@@ -7,7 +7,9 @@ import {
   catalogPickerItems,
   filterPickerItems,
   PICKER_PAGE_SIZE,
+  pickerCurrents,
   pickerManufacturers,
+  pickerPoles,
   type PickerItem,
 } from "../model/picker";
 import { canPlace } from "../model/rules";
@@ -23,19 +25,38 @@ export function DevicePicker({ project, slot, onPick }: DevicePickerProps) {
   const items = useMemo(() => catalogPickerItems(project.supply), [project.supply]);
   const [kind, setKind] = useState<DeviceKind | "all">("all");
   const [manufacturer, setManufacturer] = useState("");
+  const [poles, setPoles] = useState<number | null>(null);
+  const [currentA, setCurrentA] = useState<number | null>(null);
   const [query, setQuery] = useState("");
   const [visibleCount, setVisibleCount] = useState(PICKER_PAGE_SIZE);
-  const manufacturers = pickerManufacturers(items, kind);
-  const filtered = filterPickerItems(items, { kind, manufacturer, query });
+
+  const manufacturers = useMemo(() => pickerManufacturers(items, kind), [items, kind]);
+  const polesList = useMemo(() => pickerPoles(items, kind, manufacturer), [items, kind, manufacturer]);
+  const currentsList = useMemo(
+    () => pickerCurrents(items, kind, manufacturer, poles),
+    [items, kind, manufacturer, poles],
+  );
+  const filtered = useMemo(
+    () => filterPickerItems(items, { kind, manufacturer, query, poles, currentA }),
+    [items, kind, manufacturer, query, poles, currentA],
+  );
   const visible = filtered.slice(0, visibleCount);
 
   useEffect(() => {
     setVisibleCount(PICKER_PAGE_SIZE);
-  }, [kind, manufacturer, query]);
+  }, [kind, manufacturer, poles, currentA, query]);
 
   useEffect(() => {
     if (manufacturer && !manufacturers.includes(manufacturer)) setManufacturer("");
   }, [manufacturer, manufacturers]);
+
+  useEffect(() => {
+    if (poles !== null && !polesList.includes(poles)) setPoles(null);
+  }, [poles, polesList]);
+
+  useEffect(() => {
+    if (currentA !== null && !currentsList.includes(currentA)) setCurrentA(null);
+  }, [currentA, currentsList]);
 
   const canFit = (item: PickerItem) =>
     canPlace(project, {
@@ -44,6 +65,8 @@ export function DevicePicker({ project, slot, onPick }: DevicePickerProps) {
       row: slot.row,
       startModule: slot.startModule,
     });
+
+  const showSubfilters = kind !== "all" && (polesList.length > 1 || currentsList.length > 1);
 
   return (
     <aside className="sb-picker">
@@ -69,15 +92,50 @@ export function DevicePicker({ project, slot, onPick }: DevicePickerProps) {
           ))}
         </select>
       </label>
+      {showSubfilters ? (
+        <div className="sb-picker-subfilters">
+          {polesList.length > 1 ? (
+            <label className="field">
+              Bieguny
+              <select
+                value={poles ?? ""}
+                onChange={(e) => setPoles(e.target.value ? Number(e.target.value) : null)}
+              >
+                <option value="">Wszystkie</option>
+                {polesList.map((p) => (
+                  <option key={p} value={p}>{p}P</option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          {currentsList.length > 1 ? (
+            <label className="field">
+              Prąd
+              <select
+                value={currentA ?? ""}
+                onChange={(e) => setCurrentA(e.target.value ? Number(e.target.value) : null)}
+              >
+                <option value="">Wszystkie</option>
+                {currentsList.map((a) => (
+                  <option key={a} value={a}>{a} A</option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+        </div>
+      ) : null}
       <label className="field">
         Nazwa, seria, model
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="np. 1p, 3p, B16"
+          placeholder="np. 1p, 3p, B16, 1M, T1+T2"
           aria-label="Nazwa, seria, model"
         />
       </label>
+      <p className="sb-picker-count">
+        Wyników: {filtered.length}
+      </p>
       <ul className="sb-picker-list">
         {visible.map((item) => {
           const fits = canFit(item);
