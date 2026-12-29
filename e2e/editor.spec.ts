@@ -8,6 +8,20 @@ import {
   computeLayout,
 } from "../src/switchboard/board/geometry";
 
+async function openInspectorTab(page: Page, name: string) {
+  await page.locator(".right-panel").getByRole("tab", { name }).click();
+}
+
+async function openPdfExport(page: Page, name: string) {
+  await page.getByRole("button", { name: "PDF", exact: true }).click();
+  await page.getByRole("menuitem", { name }).click();
+}
+
+async function chooseSymbol(page: Page, group: string, name: string) {
+  await page.getByRole("button", { name: group, exact: true }).click();
+  await page.getByRole("button", { name, exact: true }).click();
+}
+
 test("import, symbole, grupa, trasa, warstwy i eksport", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "ElectricPaint" })).toBeVisible();
@@ -25,7 +39,7 @@ test("import, symbole, grupa, trasa, warstwy i eksport", async ({ page }) => {
     assignments: ["Łączniki", "Oświetlenie", "Gniazda", "Przewody"],
   });
 
-  await page.getByRole("button", { name: "Łącznik schodowy IP20", exact: true }).click();
+  await chooseSymbol(page, "Łączniki", "Łącznik schodowy IP20");
   await page.evaluate(() => {
     window.__ep?.placeAt({ x: 520, y: 220 });
     const created = window.__ep?.getEditorState().project.elements.at(-1);
@@ -33,6 +47,7 @@ test("import, symbole, grupa, trasa, warstwy i eksport", async ({ page }) => {
   });
   await expect(page.getByText("Oznaczenie").first()).toBeVisible();
 
+  await openInspectorTab(page, "Grupy");
   await page.getByRole("button", { name: "Nowa grupa" }).click();
   await page.getByRole("button", { name: "Dodaj zaznaczone" }).first().click();
   await expect(page.getByText(/Łączniki:.*L2/)).toBeVisible();
@@ -44,16 +59,20 @@ test("import, symbole, grupa, trasa, warstwy i eksport", async ({ page }) => {
     window.__ep?.placeAt({ x: 480, y: 780 });
     window.__ep?.finishCable();
   });
+  await openInspectorTab(page, "Trasy");
   await expect(page.getByText("Legenda tras")).toBeVisible();
 
+  await openInspectorTab(page, "Warstwy");
   await page.getByRole("button", { name: "Dodaj", exact: true }).click();
   await expect(page.locator('input[value="Warstwa 7"]')).toBeVisible();
 
   await expect(page.getByRole("button", { name: "Eksport PNG" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Eksport PDF" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Zapisz do PDF wydruk podstawowy" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Zapisz do PDF wydruk rozszerzony" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Zapisz do PDF szczegółowe rzuty" })).toBeVisible();
+  await page.getByRole("button", { name: "PDF", exact: true }).click();
+  await expect(page.getByRole("menuitem", { name: "Zapisz do PDF wydruk podstawowy" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Zapisz do PDF wydruk rozszerzony" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "Zapisz do PDF szczegółowe rzuty" })).toBeVisible();
+  await page.keyboard.press("Escape");
 
   const downloadProject = page.waitForEvent("download");
   await page.getByRole("button", { name: "Zapisz", exact: true }).click();
@@ -63,21 +82,22 @@ test("import, symbole, grupa, trasa, warstwy i eksport", async ({ page }) => {
 
   await page.getByRole("button", { name: "Nowy", exact: true }).click();
   await page.getByTestId("open-project").setInputFiles(path);
+  await openInspectorTab(page, "Trasy");
   await expect(page.getByText("Oświetlenie salon")).toBeVisible();
 });
 
 test("zakładki, ponowne numerowanie grup i dopasowanie widoku", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("tab")).toHaveCount(0);
+  await expect(page.locator(".tab-bar").getByRole("tab")).toHaveCount(0);
   await page.getByRole("button", { name: "Nowy projekt" }).click();
-  await expect(page.getByRole("tab")).toHaveCount(1);
-  await page.getByRole("button", { name: "Łącznik schodowy IP20", exact: true }).click();
+  await expect(page.locator(".tab-bar").getByRole("tab")).toHaveCount(1);
+  await chooseSymbol(page, "Łączniki", "Łącznik schodowy IP20");
   await page.evaluate(() => window.__ep?.placeAt({ x: 100, y: 100 }));
   await page.getByRole("button", { name: "Nowy", exact: true }).click();
-  await expect(page.getByRole("tab")).toHaveCount(2);
+  await expect(page.locator(".tab-bar").getByRole("tab")).toHaveCount(2);
   expect(await page.evaluate(() => window.__ep?.getEditorState().project.elements.length)).toBe(0);
 
-  await page.getByRole("button", { name: "Gniazdo wtykowe IP20", exact: true }).click();
+  await chooseSymbol(page, "Gniazda", "Gniazdo wtykowe IP20");
   await page.evaluate(() => window.__ep?.placeAt({ x: 200, y: 200 }));
   await page.getByRole("tab", { name: /Nowy rzut 1/ }).click();
   expect(await page.evaluate(() => {
@@ -85,6 +105,7 @@ test("zakładki, ponowne numerowanie grup i dopasowanie widoku", async ({ page }
     return element?.type === "symbol" ? element.kind : null;
   })).toBe("switch-stair");
 
+  await openInspectorTab(page, "Grupy");
   for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Nowa grupa" }).click();
   for (let i = 0; i < 3; i++) await page.getByRole("button", { name: "Usuń grupę" }).first().click();
   await page.getByRole("button", { name: "Nowa grupa" }).click();
@@ -144,7 +165,7 @@ test("wybór wielu symboli i wspólna zmiana warstwy", async ({ page }) => {
 test("eksport PDF zachowuje polskie znaki i dzieli tabelę symboli na strony", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Przykład" }).click();
-  await page.getByRole("button", { name: "Gniazdo wtykowe podwójne IP20", exact: true }).click();
+  await chooseSymbol(page, "Gniazda", "Gniazdo wtykowe podwójne IP20");
   await page.evaluate(() => {
     for (let index = 0; index < 40; index++) {
       window.__ep!.placeAt({ x: 100 + (index % 10) * 80, y: 100 + Math.floor(index / 10) * 70 });
@@ -160,7 +181,7 @@ test("eksport PDF zachowuje polskie znaki i dzieli tabelę symboli na strony", a
       if (downloads.length >= 2) resolve();
     });
   });
-  await page.getByRole("button", { name: "Zapisz do PDF wydruk rozszerzony" }).click();
+  await openPdfExport(page, "Zapisz do PDF wydruk rozszerzony");
   await bothDownloads;
   const planDownload = downloads.find((item) => item.suggestedFilename().endsWith("-rzut.pdf"));
   const descriptionDownload = downloads.find((item) => item.suggestedFilename().endsWith("-opis.pdf"));
@@ -250,12 +271,13 @@ async function placeTwoCablesWithSymbols(page: Page) {
     cableId: ids.cables[0]!,
     symbolId: ids.symbols[0]!,
   });
-  await page.getByRole("button", { name: "Dodaj zaznaczone" }).last().click();
+  await openInspectorTab(page, "Właściwości");
+  await page.getByRole("button", { name: "Dodaj zaznaczone" }).click();
   await page.evaluate(({ cableId, symbolId }) => window.__ep!.selectIds([cableId, symbolId]), {
     cableId: ids.cables[1]!,
     symbolId: ids.symbols[1]!,
   });
-  await page.getByRole("button", { name: "Dodaj zaznaczone" }).last().click();
+  await page.getByRole("button", { name: "Dodaj zaznaczone" }).click();
 }
 
 test("wydruk podstawowy zapisuje jeden plik -rzut.pdf", async ({ page }) => {
@@ -264,7 +286,7 @@ test("wydruk podstawowy zapisuje jeden plik -rzut.pdf", async ({ page }) => {
   const downloads: Download[] = [];
   page.on("download", (download) => downloads.push(download));
   const first = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Zapisz do PDF wydruk podstawowy" }).click();
+  await openPdfExport(page, "Zapisz do PDF wydruk podstawowy");
   const planDownload = await first;
   expect(planDownload.suggestedFilename()).toMatch(/-rzut\.pdf$/);
   await expect.poll(() => downloads.length).toBe(1);
@@ -279,7 +301,7 @@ test("szczegółowe rzuty: dwa przewody dają dwie strony", async ({ page }) => 
   await page.goto("/");
   await placeTwoCablesWithSymbols(page);
   const downloadPromise = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Zapisz do PDF szczegółowe rzuty" }).click();
+  await openPdfExport(page, "Zapisz do PDF szczegółowe rzuty");
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/-szczegolowe-rzuty\.pdf$/);
   const pdf = await readPdf(download);
@@ -292,7 +314,7 @@ test("przykład: szczegółowe rzuty mają jedną stronę", async ({ page }) => 
   await page.goto("/");
   await page.getByRole("button", { name: "Przykład" }).click();
   const downloadPromise = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Zapisz do PDF szczegółowe rzuty" }).click();
+  await openPdfExport(page, "Zapisz do PDF szczegółowe rzuty");
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/-szczegolowe-rzuty\.pdf$/);
   const pdf = await readPdf(download);
@@ -303,16 +325,17 @@ test("przykład: szczegółowe rzuty mają jedną stronę", async ({ page }) => 
 test("schowanie przewodów zmniejsza liczbę stron szczegółowych rzutów", async ({ page }) => {
   await page.goto("/");
   await placeTwoCablesWithSymbols(page);
+  await openInspectorTab(page, "Trasy");
   const legend = page.locator(".right-panel .section").filter({ hasText: "Legenda tras" });
   await legend.getByRole("button", { name: "Schowaj" }).first().click();
 
   const oneHidden = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Zapisz do PDF szczegółowe rzuty" }).click();
+  await openPdfExport(page, "Zapisz do PDF szczegółowe rzuty");
   expect((await readPdf(await oneHidden)).numPages).toBe(1);
 
   await legend.getByRole("button", { name: "Schowaj" }).click();
   const noneVisible = page.waitForEvent("download");
-  await page.getByRole("button", { name: "Zapisz do PDF szczegółowe rzuty" }).click();
+  await openPdfExport(page, "Zapisz do PDF szczegółowe rzuty");
   expect((await readPdf(await noneVisible)).numPages).toBe(1);
 });
 
@@ -321,15 +344,16 @@ test("moduł rozdzielnicy nie ma przycisków zapisu PDF rzutów", async ({ page 
   await page.getByRole("button", { name: "Nowy projekt" }).click();
   await page.getByRole("button", { name: "Projektowanie rozdzielnicy" }).click();
   await expect(page.getByTestId("switchboard-workspace")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Zapisz do PDF wydruk podstawowy" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Zapisz do PDF wydruk rozszerzony" })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Zapisz do PDF szczegółowe rzuty" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "PDF", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Zapisz do PDF wydruk podstawowy" })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Zapisz do PDF wydruk rozszerzony" })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "Zapisz do PDF szczegółowe rzuty" })).toHaveCount(0);
 });
 
 test("ekran startowy nie ma zakładek", async ({ page }) => {
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Nowy projekt" })).toBeVisible();
-  await expect(page.getByRole("tab")).toHaveCount(0);
+  await expect(page.locator(".tab-bar").getByRole("tab")).toHaveCount(0);
 });
 
 async function waitForBoardFit(page: Page) {

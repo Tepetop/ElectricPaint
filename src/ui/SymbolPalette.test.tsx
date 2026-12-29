@@ -10,13 +10,23 @@ describe("SymbolPalette", () => {
     resetEditorForTests();
   });
 
+  it("pokazuje symbole dopiero po wyborze grupy", async () => {
+    const user = userEvent.setup();
+    render(<SymbolPalette />);
+    expect(screen.queryByRole("button", { name: /Żarówka/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Przycisk zwierny IP20" })).not.toBeInTheDocument();
+    expect(screen.getByText("Wybierz grupę, aby zobaczyć symbole.")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Oświetlenie" }));
+    expect(screen.getByRole("button", { name: /Żarówka/ })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Przycisk zwierny IP20" })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Łączniki" }));
+    expect(screen.getByRole("button", { name: "Przycisk zwierny IP20" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Żarówka/ })).not.toBeInTheDocument();
+  });
+
   it("wyszukuje i wybiera symbol", async () => {
     const user = userEvent.setup();
     render(<SymbolPalette />);
-    expect(screen.getByRole("button", { name: /Żarówka/ })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Przycisk zwierny IP20" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Gniazdo wtyczkowe antenowe/ })).toBeInTheDocument();
-    expect(screen.getByText("Wypusty")).toBeInTheDocument();
     await user.type(screen.getByPlaceholderText("Szukaj symbolu…"), "schod");
     expect(screen.getByRole("button", { name: "Łącznik schodowy IP20" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Łącznik schodowy podwójny IP20" })).toBeInTheDocument();
@@ -48,6 +58,7 @@ describe("SymbolPalette", () => {
     placeAt({ x: 0, y: 0 });
     placeAt({ x: 40, y: 0 });
     render(<SymbolPalette />);
+    await user.click(screen.getByText("Rozmiar symboli i opisów"));
     const input = screen.getByRole("spinbutton", { name: "Skaluj symbol" });
     await user.clear(input);
     await user.type(input, "0.6");
@@ -64,6 +75,7 @@ describe("SymbolPalette", () => {
     placeAt({ x: 40, y: 0 });
     commitElementPatch(firstId, { scale: 1.8 });
     render(<SymbolPalette />);
+    await user.click(screen.getByText("Rozmiar symboli i opisów"));
     expect(screen.getByRole("spinbutton", { name: "Skaluj symbol" })).toHaveValue(1);
     selectIds([firstId]);
     await waitFor(() => expect(screen.getByRole("spinbutton", { name: "Skaluj symbol" })).toHaveValue(1.8));
@@ -78,6 +90,7 @@ describe("SymbolPalette", () => {
     placeAt({ x: 0, y: 0 });
     placeAt({ x: 40, y: 0 });
     render(<SymbolPalette />);
+    await user.click(screen.getByText("Rozmiar symboli i opisów"));
     const input = screen.getByRole("spinbutton", { name: "Skaluj opis" });
     await user.clear(input);
     await user.type(input, "1.5");

@@ -32,6 +32,7 @@ export function SymbolPalette() {
   const multiSelect = useEditor((s) => s.multiSelect);
   const elements = useEditor((s) => s.project.elements);
   const [query, setQuery] = useState("");
+  const [category, setCategory] = useState<SymbolCategory | null>(null);
 
   const selected = selectedIds.length === 1
     ? elements.find((el) => el.id === selectedIds[0])
@@ -45,142 +46,172 @@ export function SymbolPalette() {
   useEffect(() => setLabelScaleDraft(String(labelScaleValue)), [labelScaleValue]);
   const scalePoints = useEditor((s) => s.scaleDraft);
 
+  const searching = query.trim().length > 0;
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return SYMBOL_CATALOG.filter((item) => !q || item.name.toLowerCase().includes(q) || item.kind.includes(q));
-  }, [query]);
+    return SYMBOL_CATALOG.filter((item) => {
+      if (q) return item.name.toLowerCase().includes(q) || item.kind.includes(q);
+      return category != null && item.category === category;
+    });
+  }, [query, category]);
 
   const categories = ["switches", "sockets", "outlets", "lighting", "other"] as SymbolCategory[];
 
+  useEffect(() => {
+    if (!pending) return;
+    const item = SYMBOL_CATALOG.find((entry) => entry.kind === pending);
+    if (item) setCategory(item.category);
+  }, [pending]);
+
   return (
     <aside className="left-panel">
-      <h2 className="panel-title">Narzędzia</h2>
-      <div className="tool-row">
-        <button type="button" className={tool === "select" && !multiSelect ? "active" : ""} onClick={() => setMultiSelect(false)}>Zaznacz</button>
-        <button type="button" className={multiSelect ? "active" : ""} aria-pressed={multiSelect} onClick={() => setMultiSelect(!multiSelect)}>Wybór wielu</button>
-        <button type="button" className={tool === "pan" ? "active" : ""} onClick={() => setTool("pan")}>Przesuwanie</button>
-        <button type="button" className={tool === "cable" ? "active" : ""} onClick={() => setTool("cable")}>Przewód</button>
-        <button type="button" className={tool === "scale" ? "active" : ""} onClick={() => setTool("scale")}>Skala rzutu</button>
-        <button type="button" className={tool === "text" ? "active" : ""} onClick={() => setTool("text")}>Tekst</button>
-      </div>
-      {tool === "select" && (
-        <div className="section">
-          <p className="legend">{multiSelect ? "Klikaj symbole, aby dodawać je do zaznaczenia lub usuwać z niego. Zaznaczone elementy przeniesiesz razem w polu Warstwa po prawej." : "Wybierz wiele symboli przyciskiem Wybór wielu, klawiszem Shift albo przeciągając ramkę na rzucie."} Klik zaznacza przewód leżący pod kursorem. Gdy trasy leżą jedna na drugiej, pojawia się lista. PPM na przewodzie pokazuje też te obok.</p>
-          {selectedIds.length > 0 && <button type="button" onClick={clearSelection}>Wyczyść zaznaczenie ({selectedIds.length})</button>}
+      <div className="left-tools">
+        <h2 className="panel-title">Narzędzia</h2>
+        <div className="tool-row">
+          <button type="button" className={tool === "select" && !multiSelect ? "active" : ""} onClick={() => setMultiSelect(false)}>Zaznacz</button>
+          <button type="button" className={multiSelect ? "active" : ""} aria-pressed={multiSelect} onClick={() => setMultiSelect(!multiSelect)}>Wybór wielu</button>
+          <button type="button" className={tool === "pan" ? "active" : ""} onClick={() => setTool("pan")}>Przesuwanie</button>
+          <button type="button" className={tool === "cable" ? "active" : ""} onClick={() => setTool("cable")}>Przewód</button>
+          <button type="button" className={tool === "scale" ? "active" : ""} onClick={() => setTool("scale")}>Skala rzutu</button>
+          <button type="button" className={tool === "text" ? "active" : ""} onClick={() => setTool("text")}>Tekst</button>
         </div>
-      )}
-      <div className="section">
-        <label className="field">Skaluj symbol
-          <input
-            type="number"
-            step="0.1"
-            min="0.1"
-            value={scaleDraft}
-            onChange={(e) => {
-              const raw = e.target.value;
-              setScaleDraft(raw);
-              if (raw.trim() === "") return;
-              const value = Number(raw);
-              if (Number.isFinite(value) && value > 0) commitApplySymbolScale(value);
-            }}
-          />
-        </label>
-        <button type="button" onClick={() => {
-          const value = scaleDraft.trim() === "" ? NaN : Number(scaleDraft);
-          commitScaleAllSymbols(value);
-        }}>Skaluj wszystkie</button>
-        <p className="legend">Nowe symbole dostają tę skalę. Zaznaczony symbol też zostanie przeskalowany. Opis rośnie razem z nim.</p>
-        <label className="field">Skaluj opis
-          <input
-            type="number"
-            step="0.1"
-            min="0.1"
-            value={labelScaleDraft}
-            onChange={(e) => {
-              const raw = e.target.value;
-              setLabelScaleDraft(raw);
-              if (raw.trim() === "") return;
-              const value = Number(raw);
-              if (Number.isFinite(value) && value > 0) commitApplyLabelScale(value);
-            }}
-          />
-        </label>
-        <button type="button" onClick={() => {
-          const value = labelScaleDraft.trim() === "" ? NaN : Number(labelScaleDraft);
-          commitScaleAllLabels(value);
-        }}>Skaluj wszystkie opisy</button>
-        <p className="legend">Mnożnik samego opisu. Skala symbolu go nie nadpisuje.</p>
-      </div>
-      {tool === "scale" && (
-        <div className="section">
-          <p className="legend">Kliknij dwa punkty na rzucie (np. krawędzie okna), potem wpisz rzeczywistą długość w milimetrach.</p>
-        </div>
-      )}
-      {tool === "scale" && (scalePoints.length === 2 || (scalePoints.length === 0 && scaleReference)) && (
-        <ScaleLengthField key={scalePoints.length === 2 ? `${scalePoints[0].x},${scalePoints[0].y}:${scalePoints[1].x},${scalePoints[1].y}` : "saved"} lengthM={scaleReference?.lengthM ?? null} />
-      )}
-      {tool === "cable" && (
-        <div className="section">
-          <label className="field">Kolor
-            <div className="row">
-              {COLORS.map((color) => (
-                <button
-                  key={color}
-                  type="button"
-                  className={cableColor === color ? "active" : ""}
-                  style={{ background: color, width: 22, height: 22, padding: 0 }}
-                  onClick={() => setCableStyle({ cableColor: color })}
-                  aria-label={color}
-                />
-              ))}
-              <input type="color" value={cableColor} onChange={(e) => setCableStyle({ cableColor: e.target.value })} />
-            </div>
-          </label>
-          <label className="field">Grubość
-            <input type="number" min={1} max={12} value={cableWidth} onChange={(e) => setCableStyle({ cableWidth: Number(e.target.value) || 3 })} />
-          </label>
-          <label className="field">Styl
-            <select value={cableStyle} onChange={(e) => setCableStyle({ cableStyle: e.target.value as CableStyle })}>
-              <option value="solid">Ciągła</option>
-              <option value="dashed">Przerywana</option>
-              <option value="dot-dash">Kropka-kreska</option>
-            </select>
-          </label>
-          <p className="legend">Przytrzymaj LPM i ciągnij prosty odcinek. Puszczenie zatwierdza, kolejny odcinek dokłada się od końca. PPM kończy trasę. Ctrl+klik na symbolu — podłącz do przewodu.</p>
-          {cableDraftSymbolIds.length > 0 && (
-            <p className="legend">Podłączone: {cableDraftSymbolIds.map((id) => {
-              const symbol = elements.find((el) => el.id === id);
-              return symbol && isSymbol(symbol) ? symbol.label : id;
-            }).join(", ")}</p>
-          )}
-        </div>
-      )}
-      <h2 className="panel-title">Symbole</h2>
-      <input className="search" placeholder="Szukaj symbolu…" value={query} onChange={(e) => setQuery(e.target.value)} />
-      {categories.map((category) => {
-        const items = filtered.filter((item) => item.category === category);
-        if (items.length === 0) return null;
-        return (
-          <div key={category}>
-            <div className="symbol-cat">{CATEGORY_LABELS[category]}</div>
-            <div className="symbol-grid">
-              {items.map((item) => (
-                <button
-                  key={item.kind}
-                  type="button"
-                  className={pending === item.kind ? "active" : ""}
-                  onClick={() => setPendingSymbol(item.kind)}
-                >
-                  <span className="symbol-btn">
-                    <img src={symbolDataUrl(item)} alt="" />
-                    {item.name}
-                  </span>
-                </button>
-              ))}
-            </div>
+        {tool === "select" && (
+          <div className="section">
+            <p className="legend">{multiSelect ? "Klikaj symbole, aby dodać je do zaznaczenia albo z niego zdjąć. Warstwę zmienisz po prawej." : "Shift albo ramka zaznacza wiele. PPM na przewodzie pokazuje trasy obok."}</p>
+            {selectedIds.length > 0 && <button type="button" onClick={clearSelection}>Wyczyść zaznaczenie ({selectedIds.length})</button>}
           </div>
-        );
-      })}
+        )}
+        {tool === "scale" && (
+          <div className="section">
+            <p className="legend">Kliknij dwa punkty na rzucie, potem wpisz długość w milimetrach.</p>
+          </div>
+        )}
+        {tool === "scale" && (scalePoints.length === 2 || (scalePoints.length === 0 && scaleReference)) && (
+          <ScaleLengthField key={scalePoints.length === 2 ? `${scalePoints[0].x},${scalePoints[0].y}:${scalePoints[1].x},${scalePoints[1].y}` : "saved"} lengthM={scaleReference?.lengthM ?? null} />
+        )}
+        {tool === "cable" && (
+          <div className="section">
+            <label className="field">Kolor
+              <div className="row">
+                {COLORS.map((color) => (
+                  <button
+                    key={color}
+                    type="button"
+                    className={cableColor === color ? "active" : ""}
+                    style={{ background: color, width: 22, height: 22, padding: 0 }}
+                    onClick={() => setCableStyle({ cableColor: color })}
+                    aria-label={color}
+                  />
+                ))}
+                <input type="color" value={cableColor} onChange={(e) => setCableStyle({ cableColor: e.target.value })} />
+              </div>
+            </label>
+            <label className="field">Grubość
+              <input type="number" min={1} max={12} value={cableWidth} onChange={(e) => setCableStyle({ cableWidth: Number(e.target.value) || 3 })} />
+            </label>
+            <label className="field">Styl
+              <select value={cableStyle} onChange={(e) => setCableStyle({ cableStyle: e.target.value as CableStyle })}>
+                <option value="solid">Ciągła</option>
+                <option value="dashed">Przerywana</option>
+                <option value="dot-dash">Kropka-kreska</option>
+              </select>
+            </label>
+            <p className="legend">LPM ciągnie odcinek, PPM kończy trasę. Ctrl+klik podłącza symbol.</p>
+            {cableDraftSymbolIds.length > 0 && (
+              <p className="legend">Podłączone: {cableDraftSymbolIds.map((id) => {
+                const symbol = elements.find((el) => el.id === id);
+                return symbol && isSymbol(symbol) ? symbol.label : id;
+              }).join(", ")}</p>
+            )}
+          </div>
+        )}
+        <details className="panel-fold">
+          <summary>Rozmiar symboli i opisów</summary>
+          <label className="field">Skaluj symbol
+            <input
+              type="number"
+              step="0.1"
+              min="0.1"
+              value={scaleDraft}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setScaleDraft(raw);
+                if (raw.trim() === "") return;
+                const value = Number(raw);
+                if (Number.isFinite(value) && value > 0) commitApplySymbolScale(value);
+              }}
+            />
+          </label>
+          <button type="button" onClick={() => {
+            const value = scaleDraft.trim() === "" ? NaN : Number(scaleDraft);
+            commitScaleAllSymbols(value);
+          }}>Skaluj wszystkie</button>
+          <p className="legend">Nowe symbole dostają tę skalę. Zaznaczony symbol też zostanie przeskalowany. Opis rośnie razem z nim.</p>
+          <label className="field">Skaluj opis
+            <input
+              type="number"
+              step="0.1"
+              min="0.1"
+              value={labelScaleDraft}
+              onChange={(e) => {
+                const raw = e.target.value;
+                setLabelScaleDraft(raw);
+                if (raw.trim() === "") return;
+                const value = Number(raw);
+                if (Number.isFinite(value) && value > 0) commitApplyLabelScale(value);
+              }}
+            />
+          </label>
+          <button type="button" onClick={() => {
+            const value = labelScaleDraft.trim() === "" ? NaN : Number(labelScaleDraft);
+            commitScaleAllLabels(value);
+          }}>Skaluj wszystkie opisy</button>
+          <p className="legend">Mnożnik samego opisu. Skala symbolu go nie nadpisuje.</p>
+        </details>
+      </div>
+      <div className="symbol-library">
+        <h2 className="panel-title">Symbole</h2>
+        <input className="search" placeholder="Szukaj symbolu…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <div className="symbol-groups" role="group" aria-label="Grupy symboli">
+          {categories.map((item) => (
+            <button
+              key={item}
+              type="button"
+              className={!searching && category === item ? "active" : ""}
+              aria-pressed={!searching && category === item}
+              onClick={() => {
+                setQuery("");
+                setCategory(item);
+              }}
+            >
+              {CATEGORY_LABELS[item]}
+            </button>
+          ))}
+        </div>
+        {!searching && category == null ? (
+          <p className="legend">Wybierz grupę, aby zobaczyć symbole.</p>
+        ) : null}
+        {filtered.length === 0 && (searching || category != null) ? (
+          <p className="legend">Brak symboli.</p>
+        ) : null}
+        {filtered.length > 0 ? (
+          <div className="symbol-grid">
+            {filtered.map((item) => (
+              <button
+                key={item.kind}
+                type="button"
+                className={pending === item.kind ? "active" : ""}
+                onClick={() => setPendingSymbol(item.kind)}
+              >
+                <span className="symbol-btn">
+                  <img src={symbolDataUrl(item)} alt="" />
+                  {item.name}
+                </span>
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
     </aside>
   );
 }

@@ -23,7 +23,7 @@ Model ustawia parametry i szerokość. Jeśli potrzebujesz innych wartości, wyb
 
 ### Zakładki
 
-Każda zakładka w module rzutów to osobny rzut i osobny plik `.epaint` — na przykład kolejne piętra. **Nowy**, **Otwórz**, **Przykład** i Ctrl+N dodają zakładkę, a nie zastępują otwartego rzutu. **Zapisz**, **Zapisz jako** i eksport dotyczą aktywnej zakładki.
+Każda zakładka w module rzutów to osobny rzut i osobny plik `.epaint` — na przykład kolejne piętra. **Nowy**, **Otwórz** i Ctrl+N dodają zakładkę, a nie zastępują otwartego rzutu. **Przykład**, **Zapisz jako** i **Importuj rzut** są w menu **Plik**. **Zapisz**, **Zapisz jako** i eksport dotyczą aktywnej zakładki.
 
 Aplikacja startuje od ekranu startowego. Żeby otworzyć rzut, trzeba kliknąć **Nowy projekt**, **Otwórz projekt** albo **Przykład**. Przełączenie zakładki zostawia przy niej zaznaczenie, szkic przewodu, szkic skali, powiększenie, przesunięcie widoku oraz własną historię cofania. Zamknięcie ostatniej zakładki wraca do ekranu startowego, a nie do pustego rzutu. Otwarcie pliku, który jest już w innej zakładce, pokazuje ostrzeżenie, bo drugi zapis nadpisze ten sam plik.
 
@@ -31,21 +31,23 @@ Niezapisane zakładki trafiają do autosave co 20 sekund. Po ponownym uruchomien
 
 ### Symbole i skala
 
-Paleta zawiera łączniki, gniazda, oświetlenie i pozostałe symbole. Pole **Skaluj symbol** ustawia rozmiar nowych symboli, a przy jednym zaznaczeniu — także ten symbol.
+Paleta pokazuje grupy **Łączniki**, **Gniazda**, **Wypusty**, **Oświetlenie** i **Pozostałe**. Symbole grupy widać po jej wybraniu. Pole **Szukaj symbolu…** przeszukuje cały katalog. Pole **Skaluj symbol** jest w zwijanym bloku **Rozmiar symboli i opisów** i ustawia rozmiar nowych symboli, a przy jednym zaznaczeniu — także ten symbol.
 
 **Skaluj wszystkie** nadaje wszystkim już umieszczonym symbolom aktywnego rzutu rozmiar z tego pola, także na warstwach ukrytych i zablokowanych. Nie zmienia położenia, tras przewodów ani tekstu. Ta sama wartość staje się domyślną skalą nowych symboli. Jedno **Cofnij** przywraca wcześniejsze rozmiary.
 
 ### Warstwy
 
-Nowy rzut ma warstwy Gniazda, Wypusty, Oświetlenie, Łączniki, Przewody i Inne. Warstwę można dodać, nazwać, pokazać, ukryć, zablokować i zmienić kolejność. Nowe symbole trafiają na warstwę zgodną z rodzajem (gniazda, wypusty, oświetlenie, łączniki albo pozostałe), przewody na warstwę Przewody.
+Prawy panel ma zakładki **Właściwości**, **Grupy**, **Warstwy** i **Trasy**. Zaznaczenie elementu przełącza na **Właściwości**.
 
-W panelu właściwości zaznaczony element — albo całe zaznaczenie — da się przenieść na inną warstwę, także zablokowaną. Element na zablokowanej warstwie zostaje na rzucie i nie jest edytowalny, dopóki warstwa jest zablokowana. Po przeniesieniu na ukrytą warstwę znika ramka zaznaczenia.
+Nowy rzut ma warstwy Gniazda, Wypusty, Oświetlenie, Łączniki, Przewody i Inne. Warstwę można dodać, nazwać, pokazać, ukryć, zablokować i zmienić kolejność w zakładce **Warstwy**. Nowe symbole trafiają na warstwę zgodną z rodzajem (gniazda, wypusty, oświetlenie, łączniki albo pozostałe), przewody na warstwę Przewody.
+
+W zakładce **Właściwości** zaznaczony element — albo całe zaznaczenie — da się przenieść na inną warstwę, także zablokowaną. Element na zablokowanej warstwie zostaje na rzucie i nie jest edytowalny, dopóki warstwa jest zablokowana. Po przeniesieniu na ukrytą warstwę znika ramka zaznaczenia.
 
 Aby przenieść kilka symboli naraz, włącz **Wybór wielu** w lewym panelu i klikaj symbole na rzucie. Ponowne kliknięcie usuwa symbol z zaznaczenia. Wybierz docelową **Warstwę** w panelu właściwości. Możesz też dodawać symbole do zaznaczenia klawiszem Shift lub przeciągnąć ramkę wokół nich. **Wyczyść zaznaczenie** usuwa cały wybór.
 
 ### Grupy sterowania
 
-Grupa łączy łączniki z oprawami i po **Zatwierdź** wpisuje wspólne oznaczenie na schemacie. Po otwarciu rzutu lista grup jest schowana — pokazuje ją **Pokaż grupy** albo **Nowa grupa**. Po **Dodaj zaznaczone** zaznaczenie jest czyszczone. **Zwiń wszystkie** i **Rozwiń wszystkie** zmieniają stan wszystkich grup jednym krokiem historii. Pojedynczą grupę nadal można zwinąć osobno. Zwinięcie zapisuje się w pliku.
+Grupa łączy łączniki z oprawami i po **Zatwierdź** wpisuje wspólne oznaczenie na schemacie. Grupy są w zakładce **Grupy**. Po otwarciu rzutu lista grup jest schowana — pokazuje ją **Pokaż grupy** albo **Nowa grupa**. Po **Dodaj zaznaczone** zaznaczenie jest czyszczone. **Zwiń wszystkie** i **Rozwiń wszystkie** zmieniają stan wszystkich grup jednym krokiem historii. Pojedynczą grupę nadal można zwinąć osobno. Zwinięcie zapisuje się w pliku.
 
 ### Skala rzutu
 
@@ -55,9 +57,9 @@ Po zatwierdzeniu odcinek referencyjny znika z widoku i z eksportu. Punkty i dłu
 
 ### Przewody, tekst i eksport
 
-Przewód rysuje się ciągiem odcinków (przytrzymaj LPM, PPM kończy trasę). Kolor, grubość i styl (ciągła, przerywana albo kropka-kreska) ustawia się przed rysowaniem i później we właściwościach. W trakcie rysowania **Ctrl+klik** na symbolu podłącza go do trasy. Do istniejącego przewodu dodaje się symbole tak jak do grupy: zaznacz przewód i symbole (Shift albo **Wybór wielu**), potem **Dodaj zaznaczone** we właściwościach. Po **Dodaj zaznaczone** zaznaczenie jest czyszczone. Podłączenia da się odłączyć. Ułożony przewód można schować i ponownie pokazać na schemacie we właściwościach lub w legendzie tras. Nazwa przewodu zostaje we właściwościach i legendzie, ale nie jest rysowana na schemacie edytora ani na rysunku eksportu. **Zapisz do PDF wydruk podstawowy** zapisuje jeden plik `<nazwa>-rzut.pdf` z samym rysunkiem widocznych warstw. **Zapisz do PDF wydruk rozszerzony** zapisuje dwa pliki: `<nazwa>-rzut.pdf` oraz `<nazwa>-opis.pdf` ze stronami **Lista symboli**, **Zestawienie symboli** (typ i liczba wystąpień na widocznych warstwach) i **Lista przewodów** (nazwa, kolor i podłączone symbole). W aplikacji desktopowej przy wydruku rozszerzonym wystarczy jedno okno zapisu — drugi plik powstaje obok, także gdy w oknie zostanie wpisana inna nazwa. **Zapisz do PDF szczegółowe rzuty** zapisuje jeden wielostronicowy plik `<nazwa>-szczegolowe-rzuty.pdf`: jedna strona na każdy widoczny przewód, z tłem budynku, tą trasą, jej symbolami, symbolami bez przypisania i widocznym tekstem. Gdy nie ma widocznych przewodów, szczegółowy wydruk ma jedną stronę jak wydruk podstawowy. Symbole rysują się nad przewodami.
+Przewód rysuje się ciągiem odcinków (przytrzymaj LPM, PPM kończy trasę). Kolor, grubość i styl (ciągła, przerywana albo kropka-kreska) ustawia się przed rysowaniem i później we właściwościach. W trakcie rysowania **Ctrl+klik** na symbolu podłącza go do trasy. Do istniejącego przewodu dodaje się symbole tak jak do grupy: zaznacz przewód i symbole (Shift albo **Wybór wielu**), potem **Dodaj zaznaczone** we właściwościach. Po **Dodaj zaznaczone** zaznaczenie jest czyszczone. Podłączenia da się odłączyć. Ułożony przewód można schować i ponownie pokazać na schemacie we właściwościach lub w legendzie tras w zakładce **Trasy**. Nazwa przewodu zostaje we właściwościach i legendzie, ale nie jest rysowana na schemacie edytora ani na rysunku eksportu. Menu **PDF** zawiera trzy wydruki. **Zapisz do PDF wydruk podstawowy** zapisuje jeden plik `<nazwa>-rzut.pdf` z samym rysunkiem widocznych warstw. **Zapisz do PDF wydruk rozszerzony** zapisuje dwa pliki: `<nazwa>-rzut.pdf` oraz `<nazwa>-opis.pdf` ze stronami **Lista symboli**, **Zestawienie symboli** (typ i liczba wystąpień na widocznych warstwach) i **Lista przewodów** (nazwa, kolor i podłączone symbole). W aplikacji desktopowej przy wydruku rozszerzonym wystarczy jedno okno zapisu — drugi plik powstaje obok, także gdy w oknie zostanie wpisana inna nazwa. **Zapisz do PDF szczegółowe rzuty** zapisuje jeden wielostronicowy plik `<nazwa>-szczegolowe-rzuty.pdf`: jedna strona na każdy widoczny przewód, z tłem budynku, tą trasą, jej symbolami, symbolami bez przypisania i widocznym tekstem. Gdy nie ma widocznych przewodów, szczegółowy wydruk ma jedną stronę jak wydruk podstawowy. Symbole rysują się nad przewodami.
 
-Legenda pokazuje długość każdej widocznej trasy i sumę, gdy skala jest ustawiona.
+Legenda w zakładce **Trasy** pokazuje długość każdej widocznej trasy i sumę, gdy skala jest ustawiona.
 
 Eksport PNG i PDF zawiera tylko widoczne warstwy.
 

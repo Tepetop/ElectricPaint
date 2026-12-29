@@ -39,7 +39,7 @@ input, select, textarea {
   height: 100%;
   display: grid;
   grid-template-columns: 270px 1fr 320px;
-  grid-template-rows: 40px 52px 40px minmax(0, 1fr) 28px;
+  grid-template-rows: 40px auto 40px minmax(0, 1fr) 28px;
   grid-template-areas:
     "modules modules modules"
     "toolbar toolbar toolbar"
@@ -96,7 +96,11 @@ input, select, textarea {
   padding: 8px 12px;
   background: var(--bg-2);
   border-bottom: 1px solid var(--line);
-  overflow-x: auto;
+  overflow: visible;
+  position: relative;
+  z-index: 4;
+  flex-wrap: wrap;
+  min-height: 52px;
 }
 .toolbar h1 {
   margin: 0 12px 0 0;
@@ -104,9 +108,27 @@ input, select, textarea {
   color: var(--accent);
   white-space: nowrap;
 }
-.toolbar .group { display: flex; gap: 6px; align-items: center; }
+.toolbar .group { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.toolbar .dirty, .toolbar > span:last-child { margin-left: auto; }
 .toolbar button { white-space: nowrap; }
 .toolbar .sep { width: 1px; height: 24px; background: var(--line); margin: 0 4px; }
+.toolbar-menu { position: relative; }
+.toolbar-menu-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  z-index: 8;
+  min-width: 240px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 6px;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px #0008;
+}
+.toolbar-menu-list button { width: 100%; text-align: left; }
 
 .tab-bar {
   grid-area: tabs;
@@ -126,14 +148,51 @@ input, select, textarea {
 .left-panel, .right-panel {
   background: var(--bg-2);
   border-right: 1px solid var(--line);
-  overflow: auto;
+  overflow: hidden;
   padding: 10px;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 .left-panel { grid-area: left; }
 .right-panel { grid-area: right; border-right: none; border-left: 1px solid var(--line); }
+.left-tools { flex: 0 0 auto; }
+.symbol-library, .inspector-pane {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+}
 .panel-title { margin: 0 0 8px; font-size: 13px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
 .search { width: 100%; margin-bottom: 8px; }
-.tool-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+.tool-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.tool-row button { padding: 6px 8px; font-size: 12px; }
+.panel-fold { margin: 0 0 12px; }
+.panel-fold summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+.inspector-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  margin-bottom: 10px;
+  flex: 0 0 auto;
+}
+.inspector-tabs button { padding: 6px 8px; font-size: 12px; }
+.symbol-groups {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.symbol-groups button { padding: 6px 8px; font-size: 12px; }
 .symbol-cat { margin: 12px 0 6px; color: var(--muted); font-size: 12px; }
 .symbol-grid { display: grid; grid-template-columns: 1fr; gap: 6px; }
 .symbol-btn {

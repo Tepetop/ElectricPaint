@@ -164,6 +164,7 @@ describe("PropertiesPanel rotation", () => {
     await user.click(screen.getByRole("button", { name: "Schowaj na schemacie" }));
     expect(getEditorState().project.elements.find(isCable)?.visible).toBe(false);
     expect(screen.getByRole("button", { name: "Pokaż na schemacie" })).toBeInTheDocument();
+    await user.click(screen.getByRole("tab", { name: "Trasy" }));
     expect(screen.getByRole("button", { name: "Pokaż" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Pokaż" }));
