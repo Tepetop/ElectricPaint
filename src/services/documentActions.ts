@@ -2,7 +2,7 @@ import { inspectPdf, loadImageBackground, rasterizePdfPage } from "./background"
 import { loadDxfBackground } from "./dxfBackground";
 import { clearAutosave, readAutosave, writeAutosave, type AutosaveBundle } from "./autosave";
 import { makeDemoBackground } from "./demoProject";
-import { isTauri, saveBytesWithDialog, savePdfPairWithDialog } from "./desktop";
+import { isTauri, saveBytesWithDialog, savePdfFileWithDialog, savePdfPairWithDialog } from "./desktop";
 import { bytesToDataUrl, dataUrlToBytes, packProject, unpackProject } from "./projectFiles";
 import { migrateProject } from "../domain/migrations";
 import { createEmptyProject, defaultSymbolLayerId, layerIdByName } from "../domain/project";
@@ -15,7 +15,7 @@ import {
   setBackground,
   setRestoreAvailable,
 } from "../state/editorStore";
-import { exportPdfPairBytes } from "../editor/exportDoc";
+import { exportDetailedCablePlansPdfBytes, exportPdfPairBytes, exportPlanPdfBytes } from "../editor/exportDoc";
 import { addCable, addGroup, addSymbol, assignSelectedToGroup } from "../domain/commands";
 
 export async function importBackgroundFile(file: File, page?: number, tabId = getEditorState().activeTabId) {
@@ -132,12 +132,28 @@ export async function openProjectFile(file: File, storedPath = file.name): Promi
   return getEditorState().activeTabId;
 }
 
-export async function exportCurrentPdf() {
-  const { project, backgroundDataUrl, filePath } = getEditorState();
+function pdfExportBaseName() {
+  const { project, filePath } = getEditorState();
   const savedName = filePath?.split(/[\\/]/).pop()?.replace(/\.epaint$/i, "");
-  const baseName = savedName || project.name || "projekt";
+  return savedName || project.name || "projekt";
+}
+
+export async function exportBasicPdf() {
+  const { project, backgroundDataUrl } = getEditorState();
+  const bytes = await exportPlanPdfBytes(project, backgroundDataUrl);
+  await savePdfFileWithDialog(`${pdfExportBaseName()}-rzut.pdf`, bytes);
+}
+
+export async function exportCurrentPdf() {
+  const { project, backgroundDataUrl } = getEditorState();
   const { planBytes, descriptionBytes } = await exportPdfPairBytes(project, backgroundDataUrl);
-  await savePdfPairWithDialog(baseName, planBytes, descriptionBytes);
+  await savePdfPairWithDialog(pdfExportBaseName(), planBytes, descriptionBytes);
+}
+
+export async function exportDetailedCablePlansPdf() {
+  const { project, backgroundDataUrl } = getEditorState();
+  const bytes = await exportDetailedCablePlansPdfBytes(project, backgroundDataUrl);
+  await savePdfFileWithDialog(`${pdfExportBaseName()}-szczegolowe-rzuty.pdf`, bytes);
 }
 
 export function loadDemoProject() {

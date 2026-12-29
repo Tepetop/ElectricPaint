@@ -17,6 +17,21 @@ export function resolvePdfPairPaths(selectedPath: string): { planPath: string; d
   return { planPath: `${stem}-rzut.pdf`, descriptionPath: `${stem}-opis.pdf` };
 }
 
+export async function savePdfFileWithDialog(suggestedName: string, bytes: Uint8Array): Promise<void> {
+  if (isTauri()) {
+    const { save } = await import("@tauri-apps/plugin-dialog");
+    const { writeFile } = await import("@tauri-apps/plugin-fs");
+    const path = await save({
+      defaultPath: suggestedName,
+      filters: [{ name: "PDF", extensions: ["pdf"] }],
+    });
+    if (!path) return;
+    await writeFile(path, bytes);
+    return;
+  }
+  downloadBytes(suggestedName, bytes, "application/pdf");
+}
+
 export async function savePdfPairWithDialog(
   baseName: string,
   planBytes: Uint8Array,

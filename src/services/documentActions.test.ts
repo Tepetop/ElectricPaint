@@ -4,8 +4,8 @@ import { clearAutosave, readAutosave, writeAutosave } from "./autosave";
 import { writeFile } from "@tauri-apps/plugin-fs";
 import { save } from "@tauri-apps/plugin-dialog";
 import { isTauri, resolvePdfPairPaths, saveBytesWithDialog } from "./desktop";
-import { exportPdfPairBytes } from "../editor/exportDoc";
-import { bindProjectHandle, exportCurrentPdf, importBackgroundFile, openProjectFile, persistAutosave, restoreAutosave, saveProject } from "./documentActions";
+import { exportDetailedCablePlansPdfBytes, exportPdfPairBytes, exportPlanPdfBytes } from "../editor/exportDoc";
+import { bindProjectHandle, exportBasicPdf, exportCurrentPdf, exportDetailedCablePlansPdf, importBackgroundFile, openProjectFile, persistAutosave, restoreAutosave, saveProject } from "./documentActions";
 import { packProject } from "./projectFiles";
 import { getEditorState, getTabState, newProject, placeAt, resetEditorForTests, setPendingSymbol, switchTab } from "../state/editorStore";
 import { createEmptyProject } from "../domain/project";
@@ -37,6 +37,8 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({
 }));
 vi.mock("../editor/exportDoc", () => ({
   exportPdfPairBytes: vi.fn(),
+  exportPlanPdfBytes: vi.fn(),
+  exportDetailedCablePlansPdfBytes: vi.fn(),
 }));
 
 beforeEach(() => {
@@ -256,6 +258,65 @@ describe("document actions with tabs", () => {
     vi.mocked(save).mockResolvedValueOnce(null);
     await exportCurrentPdf();
     expect(save).toHaveBeenCalledOnce();
+    expect(writeFile).not.toHaveBeenCalled();
+  });
+
+  it("wydruk podstawowy pobiera jeden plik -rzut.pdf", async () => {
+    const name = getEditorState().project.name;
+    vi.mocked(exportPlanPdfBytes).mockResolvedValueOnce(new Uint8Array([1, 2]));
+    await withDownloads(async (names) => {
+      await exportBasicPdf();
+      expect(names).toEqual([`${name}-rzut.pdf`]);
+    });
+  });
+
+  it("szczegółowe rzuty pobierają jeden plik -szczegolowe-rzuty.pdf", async () => {
+    const name = getEditorState().project.name;
+    vi.mocked(exportDetailedCablePlansPdfBytes).mockResolvedValueOnce(new Uint8Array([3]));
+    await withDownloads(async (names) => {
+      await exportDetailedCablePlansPdf();
+      expect(names).toEqual([`${name}-szczegolowe-rzuty.pdf`]);
+    });
+  });
+
+  it("wydruk podstawowy w aplikacji zapisuje jeden plik po jednym oknie", async () => {
+    const name = getEditorState().project.name;
+    const bytes = new Uint8Array([7, 8]);
+    vi.mocked(exportPlanPdfBytes).mockResolvedValueOnce(bytes);
+    (window as Window & { __TAURI_INTERNALS__?: object }).__TAURI_INTERNALS__ = {};
+    vi.mocked(save).mockResolvedValueOnce(`/rzuty/${name}-rzut.pdf`);
+    await exportBasicPdf();
+    expect(save).toHaveBeenCalledWith({
+      defaultPath: `${name}-rzut.pdf`,
+      filters: [{ name: "PDF", extensions: ["pdf"] }],
+    });
+    expect(writeFile).toHaveBeenCalledOnce();
+    expect(writeFile).toHaveBeenCalledWith(`/rzuty/${name}-rzut.pdf`, bytes);
+  });
+
+  it("szczegółowe rzuty w aplikacji zapisują jeden plik po jednym oknie", async () => {
+    const name = getEditorState().project.name;
+    const bytes = new Uint8Array([9]);
+    vi.mocked(exportDetailedCablePlansPdfBytes).mockResolvedValueOnce(bytes);
+    (window as Window & { __TAURI_INTERNALS__?: object }).__TAURI_INTERNALS__ = {};
+    vi.mocked(save).mockResolvedValueOnce(`/rzuty/${name}-szczegolowe-rzuty.pdf`);
+    await exportDetailedCablePlansPdf();
+    expect(save).toHaveBeenCalledWith({
+      defaultPath: `${name}-szczegolowe-rzuty.pdf`,
+      filters: [{ name: "PDF", extensions: ["pdf"] }],
+    });
+    expect(writeFile).toHaveBeenCalledOnce();
+    expect(writeFile).toHaveBeenCalledWith(`/rzuty/${name}-szczegolowe-rzuty.pdf`, bytes);
+  });
+
+  it("anulowanie zapisu pojedynczego PDF nie tworzy pliku", async () => {
+    vi.mocked(exportPlanPdfBytes).mockResolvedValueOnce(new Uint8Array([1]));
+    vi.mocked(exportDetailedCablePlansPdfBytes).mockResolvedValueOnce(new Uint8Array([2]));
+    (window as Window & { __TAURI_INTERNALS__?: object }).__TAURI_INTERNALS__ = {};
+    vi.mocked(save).mockResolvedValue(null);
+    await exportBasicPdf();
+    await exportDetailedCablePlansPdf();
+    expect(save).toHaveBeenCalledTimes(2);
     expect(writeFile).not.toHaveBeenCalled();
   });
 

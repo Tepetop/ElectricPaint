@@ -4,7 +4,7 @@ import { symbolByKind } from "../catalog/symbols";
 import type { OverlayElement, Project } from "../domain/types";
 import { isCable, isSymbol, isText } from "../domain/types";
 import { SYMBOL_SIZE, cableDash, polylineToFlat, symbolLabelFontSize, symbolLabelPosition } from "../domain/geometry";
-import { collectCableList } from "../domain/cableList";
+import { collectCableList, elementsForCablePlanPage, visiblePlanCables } from "../domain/cableList";
 import { collectSymbolCounts, collectSymbolList } from "../domain/symbolList";
 import { loadDataUrlImage, preloadSymbolImages, symbolImage } from "./images";
 import regularFontUrl from "../assets/fonts/LiberationSans-Regular.ttf?url";
@@ -43,6 +43,7 @@ function visibleElements(project: Project): OverlayElement[] {
 export async function buildExportStage(
   project: Project,
   backgroundDataUrl: string | null,
+  elements?: OverlayElement[],
 ): Promise<Konva.Stage> {
   await preloadSymbolImages();
   const container = document.createElement("div");
@@ -76,7 +77,7 @@ export async function buildExportStage(
     );
   }
 
-  for (const el of visibleElements(project)) {
+  for (const el of elements ?? visibleElements(project)) {
     if (isCable(el)) {
       layer.add(
         new Konva.Line({
@@ -155,6 +156,27 @@ export async function exportPlanPdfBytes(
   const orientation = w >= h ? "landscape" : "portrait";
   const pdf = new jsPDF({ orientation, unit: "px", format: [w, h], hotfixes: ["px_scaling"] });
   pdf.addImage(url, "PNG", 0, 0, w, h);
+  return new Uint8Array(pdf.output("arraybuffer"));
+}
+
+export async function exportDetailedCablePlansPdfBytes(
+  project: Project,
+  backgroundDataUrl: string | null,
+): Promise<Uint8Array> {
+  const cables = visiblePlanCables(project);
+  if (cables.length === 0) return exportPlanPdfBytes(project, backgroundDataUrl);
+
+  const w = project.canvas.width;
+  const h = project.canvas.height;
+  const orientation = w >= h ? "landscape" : "portrait";
+  const pdf = new jsPDF({ orientation, unit: "px", format: [w, h], hotfixes: ["px_scaling"] });
+  for (let index = 0; index < cables.length; index++) {
+    const stage = await buildExportStage(project, backgroundDataUrl, elementsForCablePlanPage(project, cables[index].id));
+    const url = stage.toDataURL({ pixelRatio: 2, mimeType: "image/png" });
+    stage.destroy();
+    if (index > 0) pdf.addPage([w, h], orientation);
+    pdf.addImage(url, "PNG", 0, 0, w, h);
+  }
   return new Uint8Array(pdf.output("arraybuffer"));
 }
 

@@ -105,6 +105,7 @@ input, select, textarea {
   white-space: nowrap;
 }
 .toolbar .group { display: flex; gap: 6px; align-items: center; }
+.toolbar button { white-space: nowrap; }
 .toolbar .sep { width: 1px; height: 24px; background: var(--line); margin: 0 4px; }
 
 .tab-bar {

@@ -50,6 +50,10 @@ test("import, symbole, grupa, trasa, warstwy i eksport", async ({ page }) => {
   await expect(page.locator('input[value="Warstwa 7"]')).toBeVisible();
 
   await expect(page.getByRole("button", { name: "Eksport PNG" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Eksport PDF" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Zapisz do PDF wydruk podstawowy" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Zapisz do PDF wydruk rozszerzony" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Zapisz do PDF szczegółowe rzuty" })).toBeVisible();
 
   const downloadProject = page.waitForEvent("download");
   await page.getByRole("button", { name: "Zapisz", exact: true }).click();
@@ -156,7 +160,7 @@ test("eksport PDF zachowuje polskie znaki i dzieli tabelę symboli na strony", a
       if (downloads.length >= 2) resolve();
     });
   });
-  await page.getByRole("button", { name: "Eksport PDF" }).click();
+  await page.getByRole("button", { name: "Zapisz do PDF wydruk rozszerzony" }).click();
   await bothDownloads;
   const planDownload = downloads.find((item) => item.suggestedFilename().endsWith("-rzut.pdf"));
   const descriptionDownload = downloads.find((item) => item.suggestedFilename().endsWith("-opis.pdf"));
@@ -207,6 +211,119 @@ test("eksport PDF zachowuje polskie znaki i dzieli tabelę symboli na strony", a
   expect(countTexts.join(" ")).toContain("40");
   expect(cableTexts.length).toBeGreaterThan(0);
   expect(cableTexts.join(" ")).toContain("Oświetlenie salon");
+});
+
+async function readPdf(download: Download) {
+  return getDocument({ data: new Uint8Array(await readFile(await download.path()!)) }).promise;
+}
+
+async function pageHasDescriptionTables(pdf: Awaited<ReturnType<typeof getDocument>["promise"]>, pageNumber: number) {
+  const text = await (await pdf.getPage(pageNumber)).getTextContent();
+  const pageText = text.items.map((item) => "str" in item ? item.str : "").join(" ");
+  return pageText.includes("Lista symboli") || pageText.includes("Zestawienie symboli") || pageText.includes("Lista przewodów");
+}
+
+async function placeTwoCablesWithSymbols(page: Page) {
+  await page.getByRole("button", { name: "Nowy projekt" }).click();
+  await expect(page.locator(".stage-host canvas")).toBeVisible();
+  await page.evaluate(() => {
+    window.__ep!.setPendingSymbol("switch-single");
+    window.__ep!.placeAt({ x: 100, y: 100 });
+    window.__ep!.setPendingSymbol("socket-single");
+    window.__ep!.placeAt({ x: 260, y: 100 });
+    window.__ep!.setTool("cable");
+    window.__ep!.placeAt({ x: 80, y: 220 });
+    window.__ep!.placeAt({ x: 180, y: 220 });
+    window.__ep!.finishCable();
+    window.__ep!.placeAt({ x: 80, y: 300 });
+    window.__ep!.placeAt({ x: 280, y: 300 });
+    window.__ep!.finishCable();
+  });
+  const ids = await page.evaluate(() => {
+    const elements = window.__ep!.getEditorState().project.elements;
+    return {
+      symbols: elements.filter((element) => element.type === "symbol").map((element) => element.id),
+      cables: elements.filter((element) => element.type === "cable").map((element) => element.id),
+    };
+  });
+  await page.evaluate(({ cableId, symbolId }) => window.__ep!.selectIds([cableId, symbolId]), {
+    cableId: ids.cables[0]!,
+    symbolId: ids.symbols[0]!,
+  });
+  await page.getByRole("button", { name: "Dodaj zaznaczone" }).last().click();
+  await page.evaluate(({ cableId, symbolId }) => window.__ep!.selectIds([cableId, symbolId]), {
+    cableId: ids.cables[1]!,
+    symbolId: ids.symbols[1]!,
+  });
+  await page.getByRole("button", { name: "Dodaj zaznaczone" }).last().click();
+}
+
+test("wydruk podstawowy zapisuje jeden plik -rzut.pdf", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Przykład" }).click();
+  const downloads: Download[] = [];
+  page.on("download", (download) => downloads.push(download));
+  const first = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Zapisz do PDF wydruk podstawowy" }).click();
+  const planDownload = await first;
+  expect(planDownload.suggestedFilename()).toMatch(/-rzut\.pdf$/);
+  await expect.poll(() => downloads.length).toBe(1);
+  expect(downloads[0]!.suggestedFilename().endsWith("-opis.pdf")).toBe(false);
+
+  const planPdf = await readPdf(planDownload);
+  expect(planPdf.numPages).toBe(1);
+  expect(await pageHasDescriptionTables(planPdf, 1)).toBe(false);
+});
+
+test("szczegółowe rzuty: dwa przewody dają dwie strony", async ({ page }) => {
+  await page.goto("/");
+  await placeTwoCablesWithSymbols(page);
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Zapisz do PDF szczegółowe rzuty" }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/-szczegolowe-rzuty\.pdf$/);
+  const pdf = await readPdf(download);
+  expect(pdf.numPages).toBe(2);
+  expect(await pageHasDescriptionTables(pdf, 1)).toBe(false);
+  expect(await pageHasDescriptionTables(pdf, 2)).toBe(false);
+});
+
+test("przykład: szczegółowe rzuty mają jedną stronę", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Przykład" }).click();
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Zapisz do PDF szczegółowe rzuty" }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/-szczegolowe-rzuty\.pdf$/);
+  const pdf = await readPdf(download);
+  expect(pdf.numPages).toBe(1);
+  expect(await pageHasDescriptionTables(pdf, 1)).toBe(false);
+});
+
+test("schowanie przewodów zmniejsza liczbę stron szczegółowych rzutów", async ({ page }) => {
+  await page.goto("/");
+  await placeTwoCablesWithSymbols(page);
+  const legend = page.locator(".right-panel .section").filter({ hasText: "Legenda tras" });
+  await legend.getByRole("button", { name: "Schowaj" }).first().click();
+
+  const oneHidden = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Zapisz do PDF szczegółowe rzuty" }).click();
+  expect((await readPdf(await oneHidden)).numPages).toBe(1);
+
+  await legend.getByRole("button", { name: "Schowaj" }).click();
+  const noneVisible = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Zapisz do PDF szczegółowe rzuty" }).click();
+  expect((await readPdf(await noneVisible)).numPages).toBe(1);
+});
+
+test("moduł rozdzielnicy nie ma przycisków zapisu PDF rzutów", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Nowy projekt" }).click();
+  await page.getByRole("button", { name: "Projektowanie rozdzielnicy" }).click();
+  await expect(page.getByTestId("switchboard-workspace")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Zapisz do PDF wydruk podstawowy" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Zapisz do PDF wydruk rozszerzony" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Zapisz do PDF szczegółowe rzuty" })).toHaveCount(0);
 });
 
 test("ekran startowy nie ma zakładek", async ({ page }) => {

@@ -15,7 +15,9 @@ type Props = {
   onSaveAs: () => void;
   onImport: () => void;
   onDemo: () => void;
-  onExportPdf: () => void;
+  onExportBasicPdf: () => void;
+  onExportExtendedPdf: () => void;
+  onExportDetailedPdf: () => void;
 };
 
 export function Toolbar(props: Props) {
@@ -54,7 +56,9 @@ export function Toolbar(props: Props) {
       </div>
       <div className="sep" />
       <div className="group">
-        <button type="button" onClick={props.onExportPdf}>Eksport PDF</button>
+        <button type="button" onClick={props.onExportBasicPdf}>Zapisz do PDF wydruk podstawowy</button>
+        <button type="button" onClick={props.onExportExtendedPdf}>Zapisz do PDF wydruk rozszerzony</button>
+        <button type="button" onClick={props.onExportDetailedPdf}>Zapisz do PDF szczegółowe rzuty</button>
       </div>
       <span className={dirty ? "dirty" : ""}>{dirty ? "Niezapisane" : filePath || "Nowy projekt"}</span>
     </header>

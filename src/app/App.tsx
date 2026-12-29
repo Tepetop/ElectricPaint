@@ -4,7 +4,9 @@ import { preloadSymbolImages } from "../editor/images";
 import {
   bindProjectHandle,
   checkAutosave,
+  exportBasicPdf,
   exportCurrentPdf,
+  exportDetailedCablePlansPdf,
   forgetProjectHandle,
   importBackgroundFile,
   loadDemoProject,
@@ -284,7 +286,9 @@ export function App() {
             onSaveAs={() => void saveProject(true)}
             onImport={() => importRef.current?.click()}
             onDemo={loadDemoProject}
-            onExportPdf={() => void exportCurrentPdf()}
+            onExportBasicPdf={() => void exportBasicPdf()}
+            onExportExtendedPdf={() => void exportCurrentPdf()}
+            onExportDetailedPdf={() => void exportDetailedCablePlansPdf()}
           />
           <div className="tab-bar" role="tablist" aria-label="Otwarte rzuty">
             {tabs.map((tab) => (
